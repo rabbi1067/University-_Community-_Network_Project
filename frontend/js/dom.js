@@ -30,9 +30,27 @@ export function clear(node) {
 export function showToast(message, isError = false) {
   const region = document.getElementById('toast-region');
   if (!region) return;
-  const item = el('div', { class: isError ? 'toast error' : 'toast', role: 'status', text: message });
+  const text = String(message || '').trim();
+  if (!text) return;
+  // Deduplicate identical active toasts so double-clicks never stack duplicates
+  const existing = [...region.children].find((node) => node.dataset.msg === text);
+  if (existing) {
+    existing.classList.remove('toast-pulse');
+    void existing.offsetWidth;
+    existing.classList.add('toast-pulse');
+    return;
+  }
+  const badge = el('span', { class: 'toast-ico', 'aria-hidden': 'true', text: isError ? '!' : '✓' });
+  const item = el('div', {
+    class: isError ? 'toast error' : 'toast success',
+    role: isError ? 'alert' : 'status',
+    dataset: { msg: text },
+  }, badge, el('span', { text }));
   region.append(item);
-  setTimeout(() => item.remove(), 3800);
+  setTimeout(() => {
+    item.classList.add('toast-out');
+    setTimeout(() => item.remove(), 220);
+  }, 3600);
 }
 
 export function emptyState(title, subtitle) {

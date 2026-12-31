@@ -153,6 +153,18 @@ function buildGoogleButton() {
   }, googleGIcon(), el('span', { text: 'Continue with Google' }));
 }
 
+function setBtnLoading(btn, loading, busyText, idleText) {
+  if (!btn) return;
+  btn.disabled = loading;
+  btn.classList.toggle('is-loading', loading);
+  clear(btn);
+  if (loading) {
+    btn.append(el('span', { class: 'btn-spinner', 'aria-hidden': 'true' }), el('span', { text: busyText }));
+  } else {
+    btn.textContent = idleText;
+  }
+}
+
 function render(view) {
   msg?.classList.add('hidden');
   clear(host);
@@ -164,6 +176,7 @@ function render(view) {
   }
 
   if (view === 'login') {
+    const submitBtn = el('button', { class: 'btn', type: 'submit', text: 'Sign in', style: 'width:100%;' });
     const form = el('form', { class: 'form-grid' },
       el('div', {},
         el('h2', { text: 'Sign in to UCN' }),
@@ -174,20 +187,27 @@ function render(view) {
       el('div', { style: 'display:flex;justify-content:flex-end;margin-top:-6px;' },
         el('button', { class: 'link small', type: 'button', text: 'Forgot password?', onClick: () => render('forgot') })
       ),
-      el('button', { class: 'btn', type: 'submit', text: 'Sign in', style: 'width:100%;' }),
+      submitBtn,
       el('div', { class: 'auth-divider', text: 'OR' }),
       buildGoogleButton(),
       el('div', { class: 'auth-divider', text: 'New to UCN?' }),
       el('button', { class: 'btn btn-outline', type: 'button', text: 'Create account', style: 'width:100%;', onClick: () => render('register') })
     );
+    let busy = false;
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (busy) return;
+      busy = true;
+      setBtnLoading(submitBtn, true, 'Signing in...', 'Sign in');
       try {
         await api.post('/auth/login', Object.fromEntries(new FormData(form)));
         setDemoRoleKey(null);
-        location.href = 'dashboard.html';
+        showToast('Signed in successfully!');
+        setTimeout(() => { location.href = 'dashboard.html'; }, 250);
       } catch (err) {
-        showToast(err.message || (isDemoAllowed() ? 'Sign in failed. Try a Demo role on the left.' : 'Sign in failed. Please check your credentials.'), true);
+        setBtnLoading(submitBtn, false, 'Signing in...', 'Sign in');
+        busy = false;
+        showToast(err.message || 'Sign in failed. Please check your credentials.', true);
       }
     });
     host.append(form);
