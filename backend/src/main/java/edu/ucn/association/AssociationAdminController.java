@@ -88,7 +88,7 @@ public class AssociationAdminController {
 
     @PostMapping("/{id}/activate")
     @Transactional
-    public AssociationDto activate(@PathVariable UUID id, @RequestBody(required = false) ReasonRequest req, Authentication auth) {
+    public AssociationDto activate(@PathVariable UUID id, @Valid @RequestBody(required = false) ReasonRequest req, Authentication auth) {
         return transition(id, AssociationStatus.ACTIVE, "ASSOCIATION_ACTIVATED", req != null ? req.reason() : "Activated", auth);
     }
 

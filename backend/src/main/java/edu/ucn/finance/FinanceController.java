@@ -96,7 +96,7 @@ public class FinanceController {
     }
 
     @PostMapping("/{id}/reject")
-    public ResponseEntity<Void> rejectEntry(@PathVariable UUID id, @RequestBody(required = false) RejectRequest req, Authentication auth) {
+    public ResponseEntity<Void> rejectEntry(@PathVariable UUID id, @Valid @RequestBody(required = false) RejectRequest req, Authentication auth) {
         financeService.rejectEntry(UUID.fromString(auth.getName()), id, req != null ? req.reason() : null);
         return ResponseEntity.noContent().build();
     }

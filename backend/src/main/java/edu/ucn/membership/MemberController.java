@@ -66,7 +66,7 @@ public class MemberController {
     @PostMapping("/associations/{associationId}/memberships")
     public ResponseEntity<MemberDto> apply(
             @PathVariable UUID associationId,
-            @RequestBody(required = false) ApplyRequest request,
+            @Valid @RequestBody(required = false) ApplyRequest request,
             Authentication auth
     ) {
         boolean isPrimary = request == null || request.primary();
