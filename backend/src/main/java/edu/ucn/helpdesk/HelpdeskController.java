@@ -148,4 +148,69 @@ public class HelpdeskController {
         jdbc.sql("DELETE FROM external_group_links WHERE id = :id").param("id", id).update();
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/group-join-requests")
+    public List<java.util.Map<String, Object>> listGroupJoinRequests(Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        scopeAuth.requirePermission(actorId, "NOTICE_MANAGE", null);
+        return jdbc.sql("""
+                SELECT r.id, r.group_link_id, g.title AS group_title, g.platform,
+                       r.user_id, COALESCE(sp.display_name, u.normalized_email) AS display_name,
+                       u.normalized_email AS email, r.status, r.created_at
+                FROM external_group_join_requests r
+                JOIN external_group_links g ON g.id = r.group_link_id
+                JOIN users u ON u.id = r.user_id
+                LEFT JOIN student_profiles sp ON sp.user_id = r.user_id
+                ORDER BY r.created_at DESC
+                LIMIT 100
+                """)
+                .query((rs, row) -> java.util.Map.<String, Object>of(
+                        "id", rs.getObject("id", UUID.class),
+                        "groupLinkId", rs.getObject("group_link_id", UUID.class),
+                        "groupTitle", String.valueOf(rs.getString("group_title")),
+                        "platform", String.valueOf(rs.getString("platform")),
+                        "userId", rs.getObject("user_id", UUID.class),
+                        "displayName", String.valueOf(rs.getString("display_name")),
+                        "email", String.valueOf(rs.getString("email")),
+                        "status", rs.getString("status")
+                )).list();
+    }
+
+    @PostMapping("/group-links/{id}/request-join")
+    @Transactional
+    public ResponseEntity<UUID> requestJoinGroup(@PathVariable UUID id, Authentication auth) {
+        UUID userId = UUID.fromString(auth.getName());
+        UUID reqId = jdbc.sql("""
+                INSERT INTO external_group_join_requests (group_link_id, user_id, status)
+                VALUES (:gid, :uid, 'PENDING')
+                ON CONFLICT (group_link_id, user_id) DO UPDATE SET status = 'PENDING', created_at = now()
+                RETURNING id
+                """)
+                .param("gid", id)
+                .param("uid", userId)
+                .query(UUID.class)
+                .single();
+        return ResponseEntity.status(HttpStatus.CREATED).body(reqId);
+    }
+
+    @PostMapping("/group-join-requests/{id}/approve")
+    @Transactional
+    public ResponseEntity<Void> approveGroupJoinRequest(@PathVariable UUID id, Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        UUID assocId = jdbc.sql("""
+                SELECT g.association_id FROM external_group_join_requests r
+                JOIN external_group_links g ON g.id = r.group_link_id
+                WHERE r.id = :id
+                """)
+                .param("id", id)
+                .query((rs, row) -> rs.getObject("association_id", UUID.class))
+                .optional()
+                .orElseThrow(() -> ApiException.notFound("REQUEST_NOT_FOUND", "Group join request not found."));
+        scopeAuth.requirePermission(actorId, "NOTICE_MANAGE", assocId);
+        jdbc.sql("UPDATE external_group_join_requests SET status = 'APPROVED', decided_by = :actor, decided_at = now() WHERE id = :id")
+                .param("actor", actorId)
+                .param("id", id)
+                .update();
+        return ResponseEntity.noContent().build();
+    }
 }

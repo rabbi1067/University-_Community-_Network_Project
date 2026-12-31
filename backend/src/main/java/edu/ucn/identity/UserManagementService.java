@@ -3,11 +3,12 @@ package edu.ucn.identity;
 import edu.ucn.platform.audit.AuditLogger;
 import edu.ucn.platform.error.ApiException;
 import edu.ucn.platform.web.PageResponse;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -26,17 +27,20 @@ public class UserManagementService {
     private final StudentProfileRepository profileRepository;
     private final ScopeAuthorization scopeAuth;
     private final AuditLogger auditLogger;
+    private final JdbcClient jdbc;
 
     public UserManagementService(
             UserRepository userRepository,
             StudentProfileRepository profileRepository,
             ScopeAuthorization scopeAuth,
-            AuditLogger auditLogger
+            AuditLogger auditLogger,
+            JdbcClient jdbc
     ) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.scopeAuth = scopeAuth;
         this.auditLogger = auditLogger;
+        this.jdbc = jdbc;
     }
 
     public record UserProfileDto(
@@ -114,25 +118,44 @@ public class UserManagementService {
     public PageResponse<UserProfileDto> listVerifications(UUID actorId, String status, Pageable pageable) {
         scopeAuth.requirePermission(actorId, "VERIFICATION_DECIDE", null);
         String targetStatus = (status == null || status.isBlank()) ? "UNDER_REVIEW" : status.trim().toUpperCase();
+        int size = pageable.getPageSize();
+        long offset = pageable.getOffset();
 
-        Page<StudentProfile> profiles = profileRepository.findByVerificationStatusOrderByCreatedAtDesc(targetStatus, pageable);
-        Page<UserProfileDto> mapped = profiles.map(p -> {
-            User u = userRepository.findById(p.getUserId()).orElse(null);
-            return new UserProfileDto(
-                    p.getUserId(),
-                    u != null ? u.getNormalizedEmail() : "",
-                    u != null ? u.getStatus() : "UNKNOWN",
-                    p.getStudentNumber(),
-                    p.getDisplayName(),
-                    p.getDepartmentName(),
-                    p.getBatchLabel(),
-                    p.getHomeGeoId(),
-                    p.getPhone(),
-                    p.getVerificationStatus(),
-                    p.getVerificationReason()
-            );
-        });
-        return PageResponse.from(mapped);
+        long total = jdbc.sql("SELECT COUNT(1) FROM student_profiles WHERE verification_status = :status")
+                .param("status", targetStatus)
+                .query(Long.class)
+                .single();
+
+        List<UserProfileDto> items = jdbc.sql("""
+                SELECT sp.user_id, COALESCE(u.normalized_email, '') AS email, COALESCE(u.status, 'UNKNOWN') AS user_status,
+                       sp.student_number, sp.display_name, sp.department_name, sp.batch_label,
+                       sp.home_geo_id, sp.phone, sp.verification_status, sp.verification_reason
+                FROM student_profiles sp
+                LEFT JOIN users u ON u.id = sp.user_id
+                WHERE sp.verification_status = :status
+                ORDER BY sp.created_at DESC
+                LIMIT :limit OFFSET :offset
+                """)
+                .param("status", targetStatus)
+                .param("limit", size)
+                .param("offset", offset)
+                .query((rs, row) -> new UserProfileDto(
+                        rs.getObject("user_id", UUID.class),
+                        rs.getString("email"),
+                        rs.getString("user_status"),
+                        rs.getString("student_number"),
+                        rs.getString("display_name"),
+                        rs.getString("department_name"),
+                        rs.getString("batch_label"),
+                        rs.getObject("home_geo_id", UUID.class),
+                        rs.getString("phone"),
+                        rs.getString("verification_status"),
+                        rs.getString("verification_reason")
+                ))
+                .list();
+
+        int totalPages = (int) Math.ceil((double) total / Math.max(1, size));
+        return new PageResponse<>(items, pageable.getPageNumber(), size, total, totalPages, pageable.getPageNumber() + 1 < totalPages);
     }
 
     @Transactional
@@ -186,16 +209,41 @@ public class UserManagementService {
     @Transactional(readOnly = true)
     public PageResponse<UserProfileDto> listUsers(UUID actorId, Pageable pageable) {
         scopeAuth.requirePermission(actorId, "USER_MANAGE", null);
-        Page<User> users = userRepository.findAll(pageable);
-        Page<UserProfileDto> mapped = users.map(u -> {
-            StudentProfile p = profileRepository.findByUserId(u.getId()).orElse(null);
-            if (p == null) {
-                return new UserProfileDto(u.getId(), u.getNormalizedEmail(), u.getStatus(),
-                        null, u.getNormalizedEmail(), null, null, null, null, "UNVERIFIED", null);
-            }
-            return UserProfileDto.from(u, p);
-        });
-        return PageResponse.from(mapped);
+        int size = pageable.getPageSize();
+        long offset = pageable.getOffset();
+
+        long total = jdbc.sql("SELECT COUNT(1) FROM users").query(Long.class).single();
+
+        List<UserProfileDto> items = jdbc.sql("""
+                SELECT u.id AS user_id, u.normalized_email AS email, u.status AS user_status,
+                       sp.student_number, COALESCE(sp.display_name, u.normalized_email) AS display_name,
+                       sp.department_name, sp.batch_label, sp.home_geo_id, sp.phone,
+                       COALESCE(sp.verification_status, 'UNVERIFIED') AS verification_status,
+                       sp.verification_reason
+                FROM users u
+                LEFT JOIN student_profiles sp ON sp.user_id = u.id
+                ORDER BY u.created_at DESC
+                LIMIT :limit OFFSET :offset
+                """)
+                .param("limit", size)
+                .param("offset", offset)
+                .query((rs, row) -> new UserProfileDto(
+                        rs.getObject("user_id", UUID.class),
+                        rs.getString("email"),
+                        rs.getString("user_status"),
+                        rs.getString("student_number"),
+                        rs.getString("display_name"),
+                        rs.getString("department_name"),
+                        rs.getString("batch_label"),
+                        rs.getObject("home_geo_id", UUID.class),
+                        rs.getString("phone"),
+                        rs.getString("verification_status"),
+                        rs.getString("verification_reason")
+                ))
+                .list();
+
+        int totalPages = (int) Math.ceil((double) total / Math.max(1, size));
+        return new PageResponse<>(items, pageable.getPageNumber(), size, total, totalPages, pageable.getPageNumber() + 1 < totalPages);
     }
 
     @Transactional
