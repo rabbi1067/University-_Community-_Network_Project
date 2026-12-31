@@ -1,6 +1,6 @@
 /* Base Reset, Display Typography, Accessibility & Scroll-Reveal */
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; scrollbar-gutter: stable; }
 
 body {
   margin: 0;
@@ -42,8 +42,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .reveal {
   opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
+  transform: translateY(8px);
+  transition: opacity 0.28s var(--ease), transform 0.28s var(--ease);
 }
 .reveal.visible { opacity: 1; transform: translateY(0); }
 
