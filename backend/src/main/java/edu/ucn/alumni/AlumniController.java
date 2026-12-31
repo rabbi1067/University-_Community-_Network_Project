@@ -3,7 +3,7 @@ package edu.ucn.alumni;
 import edu.ucn.identity.ScopeAuthorization;
 import edu.ucn.platform.audit.AuditLogger;
 import edu.ucn.platform.error.ApiException;
-import edu.ucn.platform.validation.SafeUrl;
+import edu.ucn.platform.web.SafeUrl;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
