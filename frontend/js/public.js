@@ -49,9 +49,32 @@ function renderServices() {
   }
 }
 
+const IS_LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(String(location.hostname || '').toLowerCase()) || location.protocol === 'file:';
+const PUBLIC_CACHE_PREFIX = 'ucn-pub-v1:';
+const PUBLIC_CACHE_TTL_MS = 60_000;
+
+function readPublicCache(path) {
+  try {
+    const raw = sessionStorage.getItem(PUBLIC_CACHE_PREFIX + path);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || Date.now() - parsed.ts > PUBLIC_CACHE_TTL_MS) return null;
+    return parsed.data;
+  } catch { return null; }
+}
+
+function writePublicCache(path, data) {
+  try { sessionStorage.setItem(PUBLIC_CACHE_PREFIX + path, JSON.stringify({ ts: Date.now(), data })); } catch { /* ignore */ }
+}
+
 async function fetchPublic(path) {
-  try { return await api.get(path); }
-  catch { return isDemoAllowed() ? handleDemoRequest('GET', path) : []; }
+  try {
+    const data = await api.get(path);
+    writePublicCache(path, data);
+    return data;
+  } catch {
+    return IS_LOCAL && isDemoAllowed() ? handleDemoRequest('GET', path) : [];
+  }
 }
 
 function sortLatest(items, keys = ['createdAt', 'publishedAt', 'startsAt', 'eventDate', 'deadline']) {
@@ -158,13 +181,19 @@ function renderAssociations(activeOnly = false) {
   });
 }
 
-async function hydrate() {
-  allAssociations = (await fetchPublic('/public/associations')) || [];
-  renderAssociations(false);
+function paintAllSections(payload) {
+  const { associations, events, campaigns, notices, blood, careers, blog } = payload;
+
+  allAssociations = Array.isArray(associations) ? associations : [];
+  if (!allAssociations.length) {
+    renderEmptyCard(document.getElementById('associations-grid'), 'No associations found', 'Official division associations will appear here.');
+  } else {
+    renderAssociations(document.getElementById('filter-active')?.classList.contains('active') || false);
+  }
 
   const eventsHost = document.getElementById('events-grid');
   const countdownNodes = [];
-  const allEvents = sortLatest((await fetchPublic('/public/events')) || [], ['createdAt', 'startsAt']);
+  const allEvents = sortLatest(events || [], ['createdAt', 'startsAt']);
   mountSeeMore(eventsHost, allEvents, (ev, idx) => {
     const dt = new Date(ev.startsAt);
     const targetMs = dt.getTime();
@@ -250,7 +279,7 @@ async function hydrate() {
   }
 
   const campHost = document.getElementById('campaigns-grid');
-  const allCampaigns = sortLatest((await fetchPublic('/public/campaigns')) || [], ['createdAt', 'updatedAt']);
+  const allCampaigns = sortLatest(campaigns || [], ['createdAt', 'updatedAt']);
   mountSeeMore(campHost, allCampaigns, (c, idx) => {
     const pct = Number(c.progress || 0);
     campHost.append(
@@ -277,7 +306,7 @@ async function hydrate() {
   }, { limit: 3, emptyTitle: 'No active campaigns yet', emptySubtitle: 'Welfare and relief campaigns will be displayed here once launched.' });
 
   const noticesHost = document.getElementById('notices-list');
-  const allNotices = sortLatest((await fetchPublic('/public/notices')) || [], ['publishedAt', 'createdAt', 'updatedAt']);
+  const allNotices = sortLatest(notices || [], ['publishedAt', 'createdAt', 'updatedAt']);
   mountSeeMore(noticesHost, allNotices, (n, idx) => {
     const dtLabel = formatDateTime(n.publishedAt || n.createdAt);
     noticesHost.append(
@@ -294,7 +323,7 @@ async function hydrate() {
   }, { limit: 3, emptyTitle: 'No official notices yet', emptySubtitle: 'University-wide official announcements will appear here.' });
 
   const bloodHost = document.getElementById('blood-list');
-  const allBlood = (await fetchPublic('/public/urgent-blood-calls')) || [];
+  const allBlood = Array.isArray(blood) ? blood : [];
   let bloodGroup = 'ALL';
   let bloodQuery = '';
 
@@ -353,7 +382,7 @@ async function hydrate() {
 
   const careersHost = document.getElementById('careers-preview-grid');
   if (careersHost) {
-    const allCareers = sortLatest(((await fetchPublic('/public/careers')) || []).filter((c) => c.isPublic !== false), ['createdAt', 'deadline']);
+    const allCareers = sortLatest((careers || []).filter((c) => c.isPublic !== false), ['createdAt', 'deadline']);
     mountSeeMore(careersHost, allCareers, (c) => {
       careersHost.append(
         el('a', { class: 'assoc-card', href: 'login.html', style: 'display:flex;flex-direction:column;' },
@@ -431,7 +460,7 @@ async function hydrate() {
     };
     if (window.__ucnBlogTimers) { window.__ucnBlogTimers.forEach((t) => clearInterval(t)); }
     window.__ucnBlogTimers = [];
-    const allBlog = sortLatest((await fetchPublic('/public/blog')) || [], ['createdAt', 'eventDate']);
+    const allBlog = sortLatest(blog || [], ['createdAt', 'eventDate']);
     mountSeeMore(blogHost, allBlog, (p, idx) => {
       const imgs = getImgs(p);
       const art = p.category === 'CAMPAIGN' ? campaignCover(idx, 'CAMPAIGN') : p.category === 'PICNIC' ? divisionCover(idx) : eventCover(idx, p.category);
@@ -522,6 +551,37 @@ async function hydrate() {
       );
     }, { limit: 3, emptyTitle: 'No campus memories or blog stories yet', emptySubtitle: 'Photos and highlights from events, picnics, and drives will appear here.' });
   }
+}
+
+async function hydrate() {
+  const paths = [
+    ['associations', '/public/associations'],
+    ['events', '/public/events'],
+    ['campaigns', '/public/campaigns'],
+    ['notices', '/public/notices'],
+    ['blood', '/public/urgent-blood-calls'],
+    ['careers', '/public/careers'],
+    ['blog', '/public/blog'],
+  ];
+
+  // 1) Instant cache paint (<5ms on repeat visits) — zero demo data!
+  const cached = {};
+  let hasCache = false;
+  for (const [k, p] of paths) {
+    const hit = readPublicCache(p);
+    if (hit !== null) { cached[k] = hit; hasCache = true; }
+    else cached[k] = [];
+  }
+  paintAllSections(cached);
+
+  // 2) Parallel live DB fetch (max(t) instead of sum(t) — up to 7× faster!)
+  const results = await Promise.allSettled(paths.map(([, p]) => fetchPublic(p)));
+  const fresh = {};
+  paths.forEach(([k], i) => {
+    fresh[k] = results[i].status === 'fulfilled' && Array.isArray(results[i].value) ? results[i].value : [];
+  });
+  paintAllSections(fresh);
+  if (!hasCache) return;
 }
 
 function initLiveSearch() {
