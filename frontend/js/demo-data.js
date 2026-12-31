@@ -1001,37 +1001,18 @@ const SYNC_STORAGE_KEY = 'ucn-demo-db-v3';
 const SYNC_COLLECTIONS = ['associations', 'blogPosts', 'blogComments', 'events', 'campaigns', 'notices', 'careers', 'alumni', 'committeeMembers'];
 
 function hydrateDemoDb() {
-  if (!isDemoAllowed()) return;
-  try {
-    const raw = localStorage.getItem(SYNC_STORAGE_KEY);
-    if (!raw) return;
-    const saved = JSON.parse(raw);
-    if (!saved || typeof saved !== 'object') return;
-    for (const key of SYNC_COLLECTIONS) {
-      if (Array.isArray(saved[key])) db[key] = saved[key];
-    }
-    db.associations = db.associations.map((a) => ({
-      ...a,
-      coverImageUrl: a.coverImageUrl || DEFAULT_ASSOC_COVERS[a.slug] || null,
-    }));
-  } catch { /* ignore corrupted storage */ }
+  // Interactive Sandbox mode: keep demo mutations strictly in-memory so every refresh/logout resets cleanly
+  try { localStorage.removeItem(SYNC_STORAGE_KEY); } catch { /* ignore */ }
 }
 
 function persistDemoDb() {
-  if (!isDemoAllowed()) return;
-  try {
-    const snapshot = {};
-    for (const key of SYNC_COLLECTIONS) snapshot[key] = db[key];
-    localStorage.setItem(SYNC_STORAGE_KEY, JSON.stringify(snapshot));
-  } catch { /* ignore storage quota errors on large images */ }
+  // Intentionally no-op: demo changes live only for the current session/tab and reset on refresh or logout
 }
 
 export function isDemoAllowed() {
   if (typeof window === 'undefined') return false;
-  if (window.UCN_ALLOW_DEMO === true) return true;
   if (window.UCN_ALLOW_DEMO === false) return false;
-  const host = String(window.location?.hostname || '').toLowerCase();
-  return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || window.location?.protocol === 'file:';
+  return true;
 }
 
 export function getDemoRoleKey() {
