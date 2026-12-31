@@ -54,6 +54,73 @@ async function fetchPublic(path) {
   catch { return isDemoAllowed() ? handleDemoRequest('GET', path) : []; }
 }
 
+function sortLatest(items, keys = ['createdAt', 'publishedAt', 'startsAt', 'eventDate', 'deadline']) {
+  return [...(Array.isArray(items) ? items : [])].sort((a, b) => {
+    const getMs = (obj) => {
+      for (const k of keys) {
+        if (obj?.[k]) {
+          const t = Date.parse(obj[k]);
+          if (!Number.isNaN(t)) return t;
+        }
+      }
+      return 0;
+    };
+    return getMs(b) - getMs(a);
+  });
+}
+
+function formatDateTime(raw) {
+  if (!raw) return '';
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return String(raw);
+  return dt.toLocaleString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+
+function renderEmptyCard(gridEl, title, subtitle = 'New updates will appear here as soon as they are published.') {
+  clear(gridEl);
+  gridEl.append(
+    el('div', { class: 'card empty-state', style: 'grid-column:1 / -1;padding:34px 18px;text-align:center;' },
+      el('strong', { style: 'display:block;font-size:15px;color:var(--ink);margin-bottom:4px;', text: title }),
+      el('p', { class: 'small muted', style: 'margin:0;', text: subtitle })
+    )
+  );
+}
+
+function mountSeeMore(gridEl, items, drawCard, { limit = 3, emptyTitle = 'No data available yet', emptySubtitle = 'Check back soon for new updates.' } = {}) {
+  const btnId = `${gridEl.id}-see-more`;
+  let wrap = document.getElementById(btnId);
+  if (!wrap) {
+    wrap = el('div', { id: btnId, style: 'display:flex;justify-content:center;margin-top:16px;' });
+    gridEl.parentElement?.insertBefore(wrap, gridEl.nextSibling);
+  }
+  clear(wrap);
+  if (!items.length) {
+    renderEmptyCard(gridEl, emptyTitle, emptySubtitle);
+    return;
+  }
+  let expanded = false;
+  function paint() {
+    clear(gridEl);
+    const slice = expanded ? items : items.slice(0, limit);
+    slice.forEach((item, idx) => drawCard(item, idx));
+    clear(wrap);
+    if (items.length > limit) {
+      wrap.append(
+        el('button', {
+          class: 'btn btn-outline btn-sm',
+          type: 'button',
+          text: expanded ? 'Show less ↑' : `See more (${items.length - limit} more) ↓`,
+          onClick: () => { expanded = !expanded; paint(); },
+        })
+      );
+    }
+  }
+  paint();
+}
+
 let allAssociations = [];
 
 function renderAssociations(activeOnly = false) {
@@ -96,9 +163,9 @@ async function hydrate() {
   renderAssociations(false);
 
   const eventsHost = document.getElementById('events-grid');
-  clear(eventsHost);
   const countdownNodes = [];
-  ((await fetchPublic('/public/events')) || []).slice(0, 3).forEach((ev, idx) => {
+  const allEvents = sortLatest((await fetchPublic('/public/events')) || [], ['createdAt', 'startsAt']);
+  mountSeeMore(eventsHost, allEvents, (ev, idx) => {
     const dt = new Date(ev.startsAt);
     const targetMs = dt.getTime();
     const day = ev.day || String(dt.getDate()).padStart(2, '0');
@@ -147,7 +214,7 @@ async function hydrate() {
         )
       )
     );
-  });
+  }, { limit: 3, emptyTitle: 'No upcoming activities yet', emptySubtitle: 'New central and division events will appear here once published.' });
 
   function tickCountdowns() {
     const now = Date.now();
@@ -183,9 +250,9 @@ async function hydrate() {
   }
 
   const campHost = document.getElementById('campaigns-grid');
-  clear(campHost);
-  ((await fetchPublic('/public/campaigns')) || []).slice(0, 3).forEach((c, idx) => {
-    const pct = Number(c.progress || 55);
+  const allCampaigns = sortLatest((await fetchPublic('/public/campaigns')) || [], ['createdAt', 'updatedAt']);
+  mountSeeMore(campHost, allCampaigns, (c, idx) => {
+    const pct = Number(c.progress || 0);
     campHost.append(
       el('article', {
         class: 'assoc-card', style: 'cursor:pointer;display:flex;flex-direction:column;',
@@ -207,22 +274,24 @@ async function hydrate() {
         )
       )
     );
-  });
+  }, { limit: 3, emptyTitle: 'No active campaigns yet', emptySubtitle: 'Welfare and relief campaigns will be displayed here once launched.' });
 
   const noticesHost = document.getElementById('notices-list');
-  clear(noticesHost);
-  ((await fetchPublic('/public/notices')) || []).slice(0, 3).forEach((n, idx) => {
+  const allNotices = sortLatest((await fetchPublic('/public/notices')) || [], ['publishedAt', 'createdAt', 'updatedAt']);
+  mountSeeMore(noticesHost, allNotices, (n, idx) => {
+    const dtLabel = formatDateTime(n.publishedAt || n.createdAt);
     noticesHost.append(
       el('article', { class: 'card', style: 'display:flex;flex-direction:column;gap:8px;' },
         el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;' },
           el('span', { class: `pill ${n.urgent ? 'danger' : ''}`, text: n.urgent ? 'URGENT' : 'OFFICIAL' }),
-          el('span', { class: `bubble ${idx === 0 ? 'gold' : idx === 1 ? 'lavender' : 'sky'}`, style: 'width:32px;height:32px;' }, icon('bell'))
+          el('span', { class: `bubble ${idx % 3 === 0 ? 'gold' : idx % 3 === 1 ? 'lavender' : 'sky'}`, style: 'width:32px;height:32px;' }, icon('bell'))
         ),
         el('h3', { text: n.title }),
-        el('p', { class: 'small muted', text: n.body })
+        el('p', { class: 'small muted', style: 'flex:1;', text: n.body }),
+        dtLabel ? el('small', { class: 'muted', style: 'font-size:11.5px;font-weight:700;padding-top:4px;border-top:1px solid var(--line);', text: `Published: ${dtLabel}` }) : null
       )
     );
-  });
+  }, { limit: 3, emptyTitle: 'No official notices yet', emptySubtitle: 'University-wide official announcements will appear here.' });
 
   const bloodHost = document.getElementById('blood-list');
   const allBlood = (await fetchPublic('/public/urgent-blood-calls')) || [];
@@ -257,20 +326,13 @@ async function hydrate() {
   }
 
   function paintBlood() {
-    clear(bloodHost);
     const q = bloodQuery.trim().toLowerCase();
-    const list = allBlood.filter((b) => {
+    const list = sortLatest(allBlood.filter((b) => {
       const okG = bloodGroup === 'ALL' || b.bloodGroup === bloodGroup;
       const okQ = !q || `${b.bloodGroup} ${b.hospital} ${b.coarseLocation || ''} ${b.associationName || ''}`.toLowerCase().includes(q);
       return okG && okQ;
-    }).slice(0, 6);
-    if (!list.length) {
-      bloodHost.append(el('div', { class: 'card', style: 'grid-column:1 / -1;text-align:center;' },
-        el('p', { class: 'small muted', text: 'No active blood calls match this filter right now.' })
-      ));
-      return;
-    }
-    for (const b of list) {
+    }), ['createdAt', 'neededBy']);
+    mountSeeMore(bloodHost, list, (b) => {
       bloodHost.append(
         el('article', { class: 'card', style: 'display:flex;flex-direction:column;gap:8px;' },
           el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px;' },
@@ -285,14 +347,14 @@ async function hydrate() {
           )
         )
       );
-    }
+    }, { limit: 3, emptyTitle: 'No active blood calls right now', emptySubtitle: 'Verified urgent requests across all 8 divisions will appear here.' });
   }
   paintBlood();
 
   const careersHost = document.getElementById('careers-preview-grid');
   if (careersHost) {
-    clear(careersHost);
-    ((await fetchPublic('/public/careers')) || []).filter((c) => c.isPublic !== false).slice(0, 3).forEach((c) => {
+    const allCareers = sortLatest(((await fetchPublic('/public/careers')) || []).filter((c) => c.isPublic !== false), ['createdAt', 'deadline']);
+    mountSeeMore(careersHost, allCareers, (c) => {
       careersHost.append(
         el('a', { class: 'assoc-card', href: 'login.html', style: 'display:flex;flex-direction:column;' },
           el('div', { class: 'assoc-cover', style: 'height:142px;' }, coverMedia(c.coverImageUrl, careerCover(c.listingType, c.title, c.employer))),
@@ -307,7 +369,7 @@ async function hydrate() {
           )
         )
       );
-    });
+    }, { limit: 3, emptyTitle: 'No career or internship listings yet', emptySubtitle: 'Verified job and internship opportunities will appear here once posted.' });
   }
 
   const blogHost = document.getElementById('blog-preview-grid');
@@ -369,19 +431,24 @@ async function hydrate() {
     };
     if (window.__ucnBlogTimers) { window.__ucnBlogTimers.forEach((t) => clearInterval(t)); }
     window.__ucnBlogTimers = [];
-    ((await fetchPublic('/public/blog')) || []).slice(0, 3).forEach((p, idx) => {
+    const allBlog = sortLatest((await fetchPublic('/public/blog')) || [], ['createdAt', 'eventDate']);
+    mountSeeMore(blogHost, allBlog, (p, idx) => {
       const imgs = getImgs(p);
       const art = p.category === 'CAMPAIGN' ? campaignCover(idx, 'CAMPAIGN') : p.category === 'PICNIC' ? divisionCover(idx) : eventCover(idx, p.category);
       let currentIdx = 0;
 
       let cover;
       if (imgs.length > 0) {
-        const slides = imgs.map((url, i) => el('img', {
-          src: url,
-          alt: `${p.title} photo ${i + 1}`,
-          loading: i === 0 ? 'eager' : 'lazy',
-          class: i === 0 ? 'is-active' : '',
-        }));
+        const slides = imgs.map((url, i) => {
+          const img = el('img', {
+            src: url,
+            alt: `${p.title} photo ${i + 1}`,
+            loading: i === 0 ? 'eager' : 'lazy',
+            class: i === 0 ? 'is-active' : '',
+          });
+          img.addEventListener('error', () => { img.replaceWith(coverMedia(null, art)); }, { once: true });
+          return img;
+        });
         const dots = imgs.length > 1
           ? imgs.map((_, i) => el('button', {
               class: i === 0 ? 'story-dot is-active' : 'story-dot',
@@ -453,7 +520,7 @@ async function hydrate() {
           )
         )
       );
-    });
+    }, { limit: 3, emptyTitle: 'No campus memories or blog stories yet', emptySubtitle: 'Photos and highlights from events, picnics, and drives will appear here.' });
   }
 }
 
