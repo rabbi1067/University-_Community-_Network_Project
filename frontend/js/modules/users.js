@@ -1,7 +1,8 @@
 // Admin User & Multi-Division Role Management
 // • Pastel KPI summary + Role Filter Tags (Super Admin, Central Admin, President, Assoc. Admin, Committee, Student, Alumni)
 // • Direct Edit, Role Assignment, and Suspend / Activate actions via clean modals!
-import { el, clear, pageHeader, statusPill, dataTable, emptyState, confirmDeleteModal } from '../dom.js';
+import { el, clear, pageHeader, statusPill, dataTable, emptyState, confirmDeleteModal, iconActionBtn, paginationBar } from '../dom.js';
+import { icon } from '../icons.js';
 
 function initials(name) {
   return String(name || 'U').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
@@ -39,6 +40,8 @@ export async function mount(container, { api, me, toast, signal }) {
   let associations = [];
   let filterText = '';
   let roleFilter = 'ALL';
+  let page = 0;
+  let pageSize = 10;
 
   const kpiHost = el('div', { class: 'grid-4', style: 'margin-bottom:14px;' });
   const search = el('input', { type: 'search', placeholder: 'Search name, email, phone, ID, or division...', style: 'flex:1;min-width:220px;max-width:420px;padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:var(--bg);' });
@@ -48,6 +51,7 @@ export async function mount(container, { api, me, toast, signal }) {
       type: 'button', dataset: { role: t.key }, text: t.label,
       onClick: () => {
         roleFilter = t.key;
+        page = 0;
         tagRow.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.role === roleFilter));
         paint();
       },
@@ -200,18 +204,23 @@ export async function mount(container, { api, me, toast, signal }) {
       const okRole = roleFilter === 'ALL' || (u.roleCode || 'STUDENT') === roleFilter;
       const okQ = !q || `${u.displayName} ${u.email} ${u.phone} ${u.studentNumber} ${u.roleCode} ${u.associationName}`.toLowerCase().includes(q);
       return okRole && okQ;
-    });
+    }).sort((a, b) => Date.parse(b.createdAt || 0) - Date.parse(a.createdAt || 0));
 
     if (!list.length) {
       host.append(emptyState('No users match this filter', 'Try selecting "All" or clearing search.'));
       return;
     }
 
-    const rows = list.map((u) => {
+    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+    if (page >= totalPages) page = totalPages - 1;
+    const paged = list.slice(page * pageSize, (page + 1) * pageSize);
+
+    const rows = paged.map((u) => {
       const roleCls =
         u.roleCode === 'SUPER_ADMIN' ? 'pill danger' :
         u.roleCode === 'PRESIDENT' || u.roleCode === 'ASSOCIATION_ADMIN' ? 'pill' :
         u.roleCode === 'CENTRAL_ADMIN' ? 'pill warn' : 'pill info';
+      const isPaused = u.status === 'SUSPENDED' || u.status === 'BLOCKED';
       return el('tr', {},
         el('td', {}, el('div', { class: 'user-cell' },
           el('div', { class: 'avatar', text: initials(u.displayName) }),
@@ -229,30 +238,37 @@ export async function mount(container, { api, me, toast, signal }) {
             if (protectedTarget) {
               return el('span', { class: 'pill warn', text: u.roleCode === 'SUPER_ADMIN' ? 'Super Protected' : 'Super Admin Only' });
             }
-            return el('div', { class: 'row-actions', style: 'justify-content:flex-start;gap:5px;flex-wrap:wrap;min-width:210px;' },
-              el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Edit', onClick: () => openEditDialog(u) }),
-              el('button', { class: 'btn btn-sm', type: 'button', text: 'Role', onClick: () => openRoleDialog(u) }),
-              el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: u.status === 'SUSPENDED' || u.status === 'BLOCKED' ? 'Activate' : 'Suspend', onClick: () => openStatusModal(u, u.status === 'SUSPENDED' || u.status === 'BLOCKED' ? 'activate' : 'suspend') }),
+            return el('div', { class: 'row-actions-inline' },
+              iconActionBtn(icon('edit'), 'Edit user', '', () => openEditDialog(u)),
+              iconActionBtn(icon('shield'), 'Assign role', 'primary', () => openRoleDialog(u)),
+              iconActionBtn(icon(isPaused ? 'play' : 'pause'), isPaused ? 'Activate user' : 'Suspend user', isPaused ? 'primary' : 'warn', () => openStatusModal(u, isPaused ? 'activate' : 'suspend')),
               u.status !== 'BLOCKED'
-                ? el('button', { class: 'btn btn-danger btn-sm', type: 'button', text: 'Block', onClick: () => openStatusModal(u, 'block') })
+                ? iconActionBtn(icon('ban'), 'Block user', 'danger', () => openStatusModal(u, 'block'))
                 : null,
-              el('button', { class: 'btn btn-danger btn-sm', type: 'button', text: 'Delete', onClick: () => openDeleteModal(u) })
+              iconActionBtn(icon('trash'), 'Delete user', 'danger', () => openDeleteModal(u))
             );
           })()
         )
       );
     });
-    host.append(dataTable(['User', 'Contact', 'Role & Division', 'Account', 'Actions'], rows));
+    host.append(
+      dataTable(['User', 'Contact', 'Role & Division', 'Account', 'Actions'], rows),
+      paginationBar({
+        total: list.length, page, pageSize,
+        onPage: (next) => { page = next; paint(); },
+        onSize: (nextSize) => { pageSize = nextSize; page = 0; paint(); },
+      })
+    );
   }
 
   async function load() {
     clear(host);
     try {
-      const [page, assocs] = await Promise.all([
-        api.get('/admin/users?page=0&size=50', { signal }),
+      const [res, assocs] = await Promise.all([
+        api.get('/admin/users?page=0&size=100', { signal }),
         api.get('/public/associations', { signal }).catch(() => []),
       ]);
-      all = page?.items || [];
+      all = res?.items || [];
       associations = assocs || [];
       paint();
     } catch (err) {
@@ -260,7 +276,7 @@ export async function mount(container, { api, me, toast, signal }) {
     }
   }
 
-  search.addEventListener('input', () => { filterText = search.value; paint(); });
+  search.addEventListener('input', () => { filterText = search.value; page = 0; paint(); });
   await load();
 }
 

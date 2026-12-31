@@ -2,7 +2,7 @@
 // • Tracks EVERY action: logins, finance submit/approve/reject, committee, members, events, services, users
 // • Every row is CLICKABLE — jumps directly to the edited/related workspace module!
 // • Association filter (Global admins), live search, scrollable category pills & CSV export
-import { el, clear, pageHeader, emptyState } from '../dom.js';
+import { el, clear, pageHeader, emptyState, paginationBar } from '../dom.js';
 
 const CATEGORIES = [
   { key: 'ALL', label: 'All Activity' },
@@ -46,6 +46,8 @@ export async function mount(container, { api, associationId, hasPermission, toas
   let assocFilter = associationId && associationId !== 'ALL' ? associationId : 'ALL';
   let query = '';
   let lastFiltered = [];
+  let page = 0;
+  let pageSize = 15;
 
   const exportBtn = el('button', {
     class: 'btn btn-outline btn-sm', type: 'button', text: 'Export CSV',
@@ -54,7 +56,7 @@ export async function mount(container, { api, associationId, hasPermission, toas
   container.append(pageHeader('Activity & Audit Logs', 'Click any row to open the exact module where that action happened.', exportBtn));
 
   const kpiHost = el('div', { class: 'smart-grid', style: 'grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin-bottom:16px;' });
-  const assocSelect = isGlobal ? el('select', { class: 'scope-select', 'aria-label': 'Filter by association', onChange: (e) => { assocFilter = e.target.value; paint(); } },
+  const assocSelect = isGlobal ? el('select', { class: 'scope-select', 'aria-label': 'Filter by association', onChange: (e) => { assocFilter = e.target.value; page = 0; paint(); } },
     el('option', { value: 'ALL', text: 'All Associations' })
   ) : null;
 
@@ -64,7 +66,7 @@ export async function mount(container, { api, associationId, hasPermission, toas
         type: 'search',
         placeholder: 'Search action, actor, role, student, event, association, or reason...',
         style: 'flex:1;min-width:220px;padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:var(--bg);',
-        onInput: (e) => { query = e.target.value; paint(); },
+        onInput: (e) => { query = e.target.value; page = 0; paint(); },
       }),
       assocSelect
     ),
@@ -75,6 +77,7 @@ export async function mount(container, { api, associationId, hasPermission, toas
         style: 'padding:5px 12px;font-size:12px;',
         onClick: () => {
           filter = f.key;
+          page = 0;
           toolbar.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('active', b.dataset.f === filter));
           paint();
         },
@@ -99,16 +102,20 @@ export async function mount(container, { api, associationId, hasPermission, toas
       const okAssoc = assocFilter === 'ALL' || l.associationId === assocFilter;
       const okQ = !q || `${l.action} ${l.resourceType} ${l.actorName || ''} ${l.actorRole || ''} ${l.associationName || ''} ${l.targetName || ''} ${l.reason || ''}`.toLowerCase().includes(q);
       return okF && okAssoc && okQ;
-    });
+    }).sort((a, b) => Date.parse(b.occurredAt || 0) - Date.parse(a.occurredAt || 0));
     lastFiltered = list;
 
     clear(host);
     if (!list.length) { host.append(emptyState('No matching logs', 'Try clearing search or selecting All Activity.')); return; }
 
+    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+    if (page >= totalPages) page = totalPages - 1;
+    const paged = list.slice(page * pageSize, (page + 1) * pageSize);
+
     const wrap = el('div', { class: 'table-wrap card', style: 'padding:0;overflow-x:auto;' });
     const table = el('table', {},
       el('thead', {}, el('tr', {}, ['Action', 'Association', 'Actor', 'Target', 'Details', 'Time', 'Jump'].map((h) => el('th', { text: h })))),
-      el('tbody', {}, list.map((l) => {
+      el('tbody', {}, paged.map((l) => {
         const bad = /REJECT|BLOCK|SUSPEND|ARCHIV|DELETE|REMOVED/.test(l.action);
         const good = /APPROVED|VERIFIED|ACTIVATED|LOGIN/.test(l.action);
         const pillCls = bad ? 'pill danger' : (good ? 'pill' : 'pill info');
@@ -138,7 +145,14 @@ export async function mount(container, { api, associationId, hasPermission, toas
       }))
     );
     wrap.append(table);
-    host.append(wrap);
+    host.append(
+      wrap,
+      paginationBar({
+        total: list.length, page, pageSize, sizes: [15, 30, 50],
+        onPage: (next) => { page = next; paint(); },
+        onSize: (nextSize) => { pageSize = nextSize; page = 0; paint(); },
+      })
+    );
   }
 
   try {

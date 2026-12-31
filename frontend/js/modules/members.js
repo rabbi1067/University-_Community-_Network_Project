@@ -1,6 +1,7 @@
 // Members module ↔ backend: edu.ucn.membership
 // Full Admin controls: Search, Filter, Approve, Reject, Edit, Suspend, Block, and Reactivate (no browser prompt()!)
-import { el, clear, pageHeader, statusPill, dataTable, emptyState } from '../dom.js';
+import { el, clear, pageHeader, statusPill, dataTable, emptyState, confirmDeleteModal, iconActionBtn, paginationBar } from '../dom.js';
+import { icon } from '../icons.js';
 
 function initials(name) {
   return String(name || 'M').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
@@ -15,6 +16,8 @@ export async function mount(container, { api, associationId, hasPermission, toas
   let all = [];
   let statusFilter = 'ALL';
   let query = '';
+  let page = 0;
+  let pageSize = 10;
 
   container.append(pageHeader(
     'Members',
@@ -24,7 +27,7 @@ export async function mount(container, { api, associationId, hasPermission, toas
   ));
 
   const filterBar = canReadScope ? el('div', { class: 'card', style: 'padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;' },
-    el('input', { type: 'search', placeholder: 'Search name, email, phone, role, district, or Member #...', style: 'flex:1;min-width:220px;padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:var(--bg);', onInput: (e) => { query = e.target.value; paint(); } }),
+    el('input', { type: 'search', placeholder: 'Search name, email, phone, role, district, or Member #...', style: 'flex:1;min-width:220px;padding:9px 13px;border-radius:10px;border:1px solid var(--line);background:var(--bg);', onInput: (e) => { query = e.target.value; page = 0; paint(); } }),
     el('div', { class: 'row-actions', style: 'gap:6px;' },
       ['ALL', 'PENDING', 'APPROVED', 'SUSPENDED', 'BLOCKED'].map((s) =>
         el('button', {
@@ -33,6 +36,7 @@ export async function mount(container, { api, associationId, hasPermission, toas
           text: s === 'ALL' ? 'All' : s.charAt(0) + s.slice(1).toLowerCase(),
           onClick: () => {
             statusFilter = s;
+            page = 0;
             filterBar.querySelectorAll('[data-s]').forEach((b) => b.classList.toggle('active', b.dataset.s === statusFilter));
             paint();
           },
@@ -194,64 +198,74 @@ export async function mount(container, { api, associationId, hasPermission, toas
       const okStatus = statusFilter === 'ALL' || m.status === statusFilter;
       const okQ = !q || `${m.displayName} ${m.email} ${m.phone} ${m.membershipNumber} ${m.roleCode || ''} ${m.district} ${m.upazila} ${m.associationName}`.toLowerCase().includes(q);
       return okStatus && okQ;
-    });
+    }).sort((a, b) => Date.parse(b.createdAt || b.updatedAt || 0) - Date.parse(a.createdAt || a.updatedAt || 0));
 
     if (!list.length) {
       host.append(emptyState('No matching members', 'Try another filter or search keyword.'));
       return;
     }
 
-    const rows = list.map((m) => {
-      const actions = el('div', { class: 'row-actions' });
+    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+    if (page >= totalPages) page = totalPages - 1;
+    const paged = list.slice(page * pageSize, (page + 1) * pageSize);
+
+    const rows = paged.map((m) => {
+      const actions = el('div', { class: 'row-actions-inline' });
       if (canDecide) {
         if (m.status === 'PENDING') {
           actions.append(
-            el('button', { class: 'btn btn-sm', type: 'button', text: 'Approve', onClick: async () => {
+            iconActionBtn(icon('check'), `Approve ${m.displayName}`, 'primary', async () => {
               try { await api.post(`/memberships/${m.id}/approve`, { reason: 'Approved by admin' }); toast(`${m.displayName} approved`); load(); }
               catch (e) { toast(e.message, true); }
-            }}),
-            el('button', { class: 'btn btn-danger btn-sm', type: 'button', text: 'Reject', onClick: () =>
+            }),
+            iconActionBtn(icon('x'), `Reject ${m.displayName}`, 'danger', () =>
               openReasonModal(`Reject ${m.displayName}`, 'The student will see this rejection reason.', 'Reject', 'btn-danger', async (reason) => {
                 try { await api.post(`/memberships/${m.id}/reject`, { reason }); toast('Application rejected'); load(); }
                 catch (e) { toast(e.message, true); }
               })
-            })
+            )
           );
         } else if (m.status === 'APPROVED') {
           actions.append(
-            el('button', { class: 'btn btn-sm', type: 'button', text: 'Role', onClick: () => openRoleModal(m) }),
-            el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Edit', onClick: () => openEditModal(m) }),
-            el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Suspend', onClick: () =>
+            iconActionBtn(icon('shield'), `Assign role to ${m.displayName}`, 'primary', () => openRoleModal(m)),
+            iconActionBtn(icon('edit'), `Edit ${m.displayName}`, '', () => openEditModal(m)),
+            iconActionBtn(icon('pause'), `Suspend ${m.displayName}`, 'warn', () =>
               openReasonModal(`Suspend ${m.displayName}`, 'Temporarily pauses member privileges.', 'Suspend', 'btn-danger', async (reason) => {
                 try { await api.post(`/memberships/${m.id}/suspend`, { reason }); toast(`${m.displayName} suspended`); load(); }
                 catch (e) { toast(e.message, true); }
               })
-            }),
-            el('button', { class: 'btn btn-danger btn-sm', type: 'button', text: 'Block', onClick: () =>
+            ),
+            iconActionBtn(icon('ban'), `Block ${m.displayName}`, 'danger', () =>
               openReasonModal(`Block ${m.displayName}`, 'Blocks this member from association actions until reactivated.', 'Block Member', 'btn-danger', async (reason) => {
                 try { await api.post(`/memberships/${m.id}/block`, { reason }); toast(`${m.displayName} blocked`); load(); }
                 catch (e) { toast(e.message, true); }
               })
-            })
+            )
           );
         } else if (m.status === 'SUSPENDED' || m.status === 'BLOCKED') {
           actions.append(
-            el('button', { class: 'btn btn-sm', type: 'button', text: 'Reactivate', onClick: async () => {
+            iconActionBtn(icon('play'), `Reactivate ${m.displayName}`, 'primary', async () => {
               try { await api.post(`/memberships/${m.id}/reactivate`, { reason: 'Reactivated by admin' }); toast(`${m.displayName} reactivated`); load(); }
               catch (e) { toast(e.message, true); }
-            }}),
-            el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Edit', onClick: () => openEditModal(m) })
+            }),
+            iconActionBtn(icon('edit'), `Edit ${m.displayName}`, '', () => openEditModal(m))
           );
         } else {
-          actions.append(el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Edit', onClick: () => openEditModal(m) }));
+          actions.append(iconActionBtn(icon('edit'), `Edit ${m.displayName}`, '', () => openEditModal(m)));
         }
-        actions.append(el('button', {
-          class: 'btn btn-danger btn-sm', type: 'button', text: 'Delete',
-          onClick: () => openReasonModal(`Delete Member — ${m.displayName}`, 'Permanently removes this membership record and records it in Audit Logs.', 'Confirm Delete', 'btn-danger', async () => {
-            try { await api.del(`/memberships/${m.id}`); toast(`${m.displayName} removed`); load(); }
-            catch (e) { toast(e.message, true); }
-          }),
-        }));
+        actions.append(iconActionBtn(icon('trash'), `Delete ${m.displayName}`, 'danger', () =>
+          confirmDeleteModal({
+            title: `Delete Member — ${m.displayName}`,
+            description: 'Permanently removes this membership record and logs the action in Audit Logs.',
+            requireReason: true,
+            confirmLabel: 'Delete Member',
+            onConfirm: async () => {
+              await api.del(`/memberships/${m.id}`);
+              toast(`${m.displayName} removed`);
+              load();
+            },
+          })
+        ));
       }
 
       const locLabel = [m.district, m.upazila].filter(Boolean).join(' · ') || '—';
@@ -275,7 +289,14 @@ export async function mount(container, { api, associationId, hasPermission, toas
       );
     });
 
-    host.append(dataTable(['Member', 'Contact', 'Association & District', 'Role', 'Status', 'Note', 'Actions'], rows));
+    host.append(
+      dataTable(['Member', 'Contact', 'Association & District', 'Role', 'Status', 'Note', 'Actions'], rows),
+      paginationBar({
+        total: list.length, page, pageSize,
+        onPage: (next) => { page = next; paint(); },
+        onSize: (nextSize) => { pageSize = nextSize; page = 0; paint(); },
+      })
+    );
   }
 
   async function load() {

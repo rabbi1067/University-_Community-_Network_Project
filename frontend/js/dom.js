@@ -166,3 +166,50 @@ export function confirmDeleteModal({ title, description, requireReason = false, 
   dlg.showModal();
   setTimeout(() => confirmInput.focus(), 40);
 }
+
+/** Compact single-line icon action button with accessible label & tooltip */
+export function iconActionBtn(iconNode, label, variant = '', onClick) {
+  return el('button', {
+    class: variant ? `icon-action ${variant}` : 'icon-action',
+    type: 'button',
+    title: label,
+    'aria-label': label,
+    onClick,
+  }, iconNode);
+}
+
+/** Reusable descending-friendly pagination footer (Prev / Page X of Y / Next + Page Size) */
+export function paginationBar({ total, page, pageSize, onPage, onSize, sizes = [10, 20, 50] }) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(Math.max(0, page), totalPages - 1);
+  const from = total === 0 ? 0 : safePage * pageSize + 1;
+  const to = Math.min(total, (safePage + 1) * pageSize);
+
+  const sizeSelect = el('select', {
+    class: 'pager-size',
+    'aria-label': 'Rows per page',
+    onChange: (e) => onSize?.(Number(e.target.value)),
+  }, sizes.map((n) => el('option', { value: String(n), selected: n === pageSize, text: `${n} / page` })));
+
+  return el('div', { class: 'pager-bar' },
+    el('div', { style: 'display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;' },
+      el('span', { text: `Showing ${from}–${to} of ${total}` }),
+      sizeSelect
+    ),
+    el('div', { class: 'pager-controls' },
+      el('button', {
+        class: 'btn btn-outline btn-sm', type: 'button', text: '‹ Prev',
+        disabled: safePage <= 0,
+        style: safePage <= 0 ? 'opacity:0.45;pointer-events:none;' : '',
+        onClick: () => onPage?.(safePage - 1),
+      }),
+      el('span', { style: 'font-weight:700;color:var(--ink);padding:0 6px;', text: `${safePage + 1} / ${totalPages}` }),
+      el('button', {
+        class: 'btn btn-outline btn-sm', type: 'button', text: 'Next ›',
+        disabled: safePage >= totalPages - 1,
+        style: safePage >= totalPages - 1 ? 'opacity:0.45;pointer-events:none;' : '',
+        onClick: () => onPage?.(safePage + 1),
+      })
+    )
+  );
+}
