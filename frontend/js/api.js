@@ -84,7 +84,11 @@ export async function request(path, options = {}) {
     }
 
     if (!res.ok) {
-      const message = payload?.detail || payload?.message || `Request failed (${res.status})`;
+      const fallback =
+        res.status === 502 || res.status === 503 || res.status === 504
+          ? 'Backend server is starting up or temporarily unavailable. Please wait a moment and try again.'
+          : `Request failed (${res.status})`;
+      const message = payload?.detail || payload?.message || fallback;
       throw new ApiError(res.status, payload?.code || 'HTTP_ERROR', message, payload?.fieldErrors || []);
     }
     return payload;
