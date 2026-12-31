@@ -138,8 +138,11 @@ public class UserAdminController {
             @Valid @RequestBody AdminUpdateUserRequest req,
             Authentication auth
     ) {
+        UUID actorId = currentUserId(auth);
+        boolean actorIsSuper = scopeAuth.hasPermission(actorId, "ROLE_MANAGE", null);
+        assertNotProtectedUnlessSuper(actorIsSuper, userId);
         return userService.adminUpdateUser(
-                currentUserId(auth),
+                actorId,
                 userId,
                 new UserManagementService.AdminUpdateUserCommand(
                         req.email(),
@@ -246,7 +249,11 @@ public class UserAdminController {
      */
     @DeleteMapping("/admin/users/{userId}")
     @Transactional
-    public ResponseEntity<Void> deleteUser(@PathVariable UUID userId, Authentication auth) {
+    public ResponseEntity<Void> deleteUser(
+            @PathVariable UUID userId,
+            @RequestParam(required = false) String reason,
+            Authentication auth
+    ) {
         UUID actorId = currentUserId(auth);
         scopeAuth.requirePermission(actorId, "USER_MANAGE", null);
         boolean actorIsSuper = scopeAuth.hasPermission(actorId, "ROLE_MANAGE", null);
@@ -261,7 +268,8 @@ public class UserAdminController {
         if (updated == 0) {
             throw ApiException.notFound("USER_NOT_FOUND", "User not found.");
         }
-        auditLogger.log(actorId, DEFAULT_SEU_ID, null, "USER_DELETED", "USER", userId, "Soft-deactivated by admin");
+        String auditNote = (reason != null && !reason.isBlank()) ? reason.trim() : "Soft-deactivated by admin";
+        auditLogger.log(actorId, DEFAULT_SEU_ID, null, "USER_DELETED", "USER", userId, auditNote);
         return ResponseEntity.noContent().build();
     }
 
