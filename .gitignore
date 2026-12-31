@@ -46,3 +46,5 @@ frontend/assets/*.jpg
 frontend/assets/*.jpeg
 frontend/assets/*.png
 frontend/assets/*.webp
+# Static UI brand artwork for the Login page hero panel (not demo data)
+!frontend/assets/ucn-campus-login.jpg

@@ -13,8 +13,12 @@ const msg = document.getElementById('auth-message');
 const demoList = document.getElementById('demo-role-list');
 const demoStrip = document.getElementById('demo-preview-strip');
 
-// Load real DB-backed Login hero image from /api/v1/public/site-settings (no broken fallback!)
+// Override static Login hero artwork if Admin sets a live URL in DB site_settings
 (async () => {
+  const existingImg = document.querySelector('.auth-hero-img');
+  if (existingImg) {
+    existingImg.addEventListener('error', () => { existingImg.style.display = 'none'; }, { once: true });
+  }
   const visual = document.querySelector('.auth-brand-visual');
   if (!visual) return;
   try {
@@ -23,16 +27,21 @@ const demoStrip = document.getElementById('demo-preview-strip');
     const data = await res.json();
     const url = String(data?.loginHeroImageUrl || '').trim();
     if (url && (url.startsWith('https://') || url.startsWith('data:image/'))) {
-      const img = el('img', {
-        class: 'auth-hero-img',
-        src: url,
-        alt: 'Southeast University students collaborating on campus',
-      });
-      img.addEventListener('error', () => img.remove(), { once: true });
-      visual.prepend(img);
+      if (existingImg) {
+        existingImg.style.display = '';
+        existingImg.src = url;
+      } else {
+        const img = el('img', {
+          class: 'auth-hero-img',
+          src: url,
+          alt: 'Southeast University students collaborating on campus',
+        });
+        img.addEventListener('error', () => img.remove(), { once: true });
+        visual.prepend(img);
+      }
     }
   } catch {
-    // Keep clean emerald gradient when backend is offline or no hero image is set in DB
+    // Keep built-in campus artwork when backend is waking up or no override is set in DB
   }
 })();
 
