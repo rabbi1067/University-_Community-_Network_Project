@@ -32,7 +32,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
         String path = request.getRequestURI();
-        if (path != null && path.startsWith("/actuator/")) {
+        if (path != null && (path.startsWith("/actuator/") || "/api/v1/public/ping".equals(path))) {
             filterChain.doFilter(request, response);
             return;
         }
