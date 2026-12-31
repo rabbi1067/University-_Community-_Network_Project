@@ -838,7 +838,8 @@ dialog {
 }
 dialog::backdrop { background: rgba(7, 22, 17, 0.56); backdrop-filter: blur(4px); }
 
-.toast-region { position: fixed; right: 16px; top: 76px; bottom: auto; z-index: 80; display: grid; gap: 8px; max-width: min(360px, calc(100vw - 32px)); }
+.table-wrap table th:last-child, .table-wrap table td:last-child { width: 1%; white-space: nowrap; }
+.toast-region { position: fixed; right: 16px; top: 16px; bottom: auto; z-index: 120; display: grid; gap: 8px; max-width: min(360px, calc(100vw - 32px)); }
 .toast {
   background: var(--surface); border: 1px solid var(--line);
   border-left: 4px solid var(--primary); border-radius: 12px;

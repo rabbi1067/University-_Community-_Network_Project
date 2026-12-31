@@ -39,9 +39,8 @@
   <main class="auth-shell">
     <div class="auth-stack">
       <div class="auth-split">
-        <!-- Left Visual Campus Showcase -->
+        <!-- Left Visual Campus Showcase (clean emerald gradient; add live Cloudinary hero photo via CSS/DB later) -->
         <section class="auth-brand-panel auth-brand-visual" aria-label="UCN community">
-          <img class="auth-hero-img" src="assets/ucn-campus-login.jpg" alt="Southeast University students collaborating on campus" />
           <div class="auth-hero-scrim" aria-hidden="true"></div>
           <div class="auth-hero-overlay">
             <span class="eyebrow">Southeast University</span>
@@ -61,11 +60,11 @@
         </section>
       </div>
 
-      <!-- Compact Demo Role Chooser (localhost preview ONLY — hidden automatically in production!) -->
-      <section class="demo-strip hidden" id="demo-preview-strip" aria-label="Local demo preview roles">
+      <!-- Interactive Demo Role Chooser (in-memory sandbox — resets on refresh or logout) -->
+      <section class="demo-strip hidden" id="demo-preview-strip" aria-label="Interactive demo roles">
         <div class="demo-strip-head">
-          <strong>Local Preview · Quick Role Switch</strong>
-          <span class="pill warn">Hidden on Deploy</span>
+          <strong>Interactive Demo · Quick Role Switch</strong>
+          <span class="pill warn">Resets on Refresh / Logout</span>
         </div>
         <div class="demo-chip-grid" id="demo-role-list"></div>
       </section>

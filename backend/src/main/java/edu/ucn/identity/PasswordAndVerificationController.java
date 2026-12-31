@@ -81,7 +81,7 @@ public class PasswordAndVerificationController {
                 .filter(User::isActive)
                 .ifPresent(user -> {
                     String rawToken = tokenService.issueToken(user.getId(), AuthTokenService.PURPOSE_PASSWORD_RESET, RESET_TTL);
-                    String link = publicBaseUrl + "/reset-password.html?token=" + rawToken;
+                    String link = publicBaseUrl + "/login.html?token=" + rawToken + "#reset";
                     mailSender.sendEmail(
                             user.getNormalizedEmail(),
                             "UCN Password Reset Request",
@@ -127,7 +127,7 @@ public class PasswordAndVerificationController {
                 .filter(u -> u.isActive() && u.getEmailVerifiedAt() == null)
                 .ifPresent(user -> {
                     String rawToken = tokenService.issueToken(user.getId(), AuthTokenService.PURPOSE_EMAIL_VERIFY, VERIFY_TTL);
-                    String link = publicBaseUrl + "/verify-email.html?token=" + rawToken;
+                    String link = publicBaseUrl + "/login.html?verifyToken=" + rawToken + "#login";
                     mailSender.sendEmail(
                             user.getNormalizedEmail(),
                             "Verify your UCN email address",

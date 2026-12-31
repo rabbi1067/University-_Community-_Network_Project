@@ -56,6 +56,7 @@ public class SecurityConfig {
                         .ignoringRequestMatchers(
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/register",
+                                "/api/v1/auth/google",
                                 "/api/v1/auth/password/forgot",
                                 "/api/v1/auth/password/reset",
                                 "/api/v1/auth/email/resend",
@@ -77,6 +78,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/register",
+                                "/api/v1/auth/google",
                                 "/api/v1/auth/csrf",
                                 "/api/v1/auth/password/forgot",
                                 "/api/v1/auth/password/reset",

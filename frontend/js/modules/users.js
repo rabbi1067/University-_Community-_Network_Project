@@ -183,8 +183,9 @@ export async function mount(container, { api, me, toast, signal }) {
     );
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const reason = String(new FormData(form).get('reason') || '').trim();
       try {
-        await api.del(`/admin/users/${u.userId}`);
+        await api.del(`/admin/users/${u.userId}?reason=${encodeURIComponent(reason)}`);
         toast(`${u.displayName} deleted`);
         dlg.close();
         load();
@@ -241,7 +242,7 @@ export async function mount(container, { api, me, toast, signal }) {
             if (protectedTarget) {
               return el('span', { class: 'pill warn', text: u.roleCode === 'SUPER_ADMIN' ? 'Super Protected' : 'Super Admin Only' });
             }
-            return el('div', { class: 'row-actions' },
+            return el('div', { class: 'row-actions', style: 'justify-content:flex-start;gap:5px;flex-wrap:wrap;min-width:210px;' },
               el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Edit', onClick: () => openEditDialog(u) }),
               el('button', { class: 'btn btn-sm', type: 'button', text: 'Role', onClick: () => openRoleDialog(u) }),
               el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: u.status === 'SUSPENDED' || u.status === 'BLOCKED' ? 'Activate' : 'Suspend', onClick: () => openStatusModal(u, u.status === 'SUSPENDED' || u.status === 'BLOCKED' ? 'activate' : 'suspend') }),
