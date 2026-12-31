@@ -27,6 +27,23 @@ export function pickImageFile(onDataUrl, onError) {
   input.click();
 }
 
+export const DEFAULT_ASSOC_COVERS = {
+  dhaka: 'assets/ucn-assoc-dhaka.jpg',
+  rajshahi: 'assets/ucn-assoc-rajshahi.jpg',
+  chattogram: 'assets/ucn-assoc-chattogram.jpg',
+  khulna: 'assets/ucn-assoc-khulna.jpg',
+  rangpur: 'assets/ucn-assoc-rangpur.jpg',
+  barishal: 'assets/ucn-assoc-barishal.jpg',
+  sylhet: 'assets/ucn-assoc-sylhet.jpg',
+  mymensingh: 'assets/ucn-assoc-mymensingh.jpg',
+};
+
+export function assocCoverUrl(assoc) {
+  if (assoc?.coverImageUrl) return assoc.coverImageUrl;
+  const slug = String(assoc?.slug || assoc?.name || '').trim().toLowerCase().split(/\s+/)[0];
+  return DEFAULT_ASSOC_COVERS[slug] || null;
+}
+
 export function coverMedia(customUrl, fallbackSvg) {
   const safeLocal = typeof customUrl === 'string' && /^assets\/[a-zA-Z0-9._-]+\.(?:png|jpe?g|webp)$/i.test(customUrl);
   if (customUrl && (customUrl.startsWith('data:image/') || customUrl.startsWith('https://') || safeLocal)) {

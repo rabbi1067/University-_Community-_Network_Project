@@ -5,7 +5,7 @@ import { api } from './api.js';
 import { el, clear, statusPill, emptyState } from './dom.js';
 import { icon, divisionCover, heroIllustration, eventCover, campaignCover } from './icons.js';
 import { handleDemoRequest, isDemoAllowed, DIVISION_DISTRICTS } from './demo-data.js';
-import { coverMedia } from './media.js';
+import { coverMedia, assocCoverUrl } from './media.js';
 import { initTheme } from './theme.js';
 
 initTheme();
@@ -91,7 +91,7 @@ function renderList() {
         );
     listHost.append(
       el('article', { class: 'assoc-card', style: 'cursor:pointer;', onClick: () => { location.hash = a.slug; } },
-        el('div', { class: 'assoc-cover' }, coverMedia(a.coverImageUrl, divisionCover(idx))),
+        el('div', { class: 'assoc-cover' }, coverMedia(assocCoverUrl(a), divisionCover(idx))),
         el('div', { class: 'assoc-body' },
           el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' },
             statusPill(a.status),
@@ -285,7 +285,7 @@ function renderDetail(a, idx) {
   detailHost.append(
     el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: '← All associations', style: 'margin-bottom:14px;', onClick: () => { location.hash = ''; } }),
     el('article', { class: 'assoc-detail-card' },
-      el('div', { class: 'assoc-detail-banner' }, coverMedia(a.coverImageUrl, divisionCover(idx))),
+      el('div', { class: 'assoc-detail-banner' }, coverMedia(assocCoverUrl(a), divisionCover(idx))),
       el('div', { class: 'assoc-detail-head' },
         el('div', { class: 'assoc-detail-brand' },
           el('div', { class: 'assoc-icon-box' }, icon('users')),

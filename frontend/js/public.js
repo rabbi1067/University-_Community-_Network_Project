@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { el, clear, statusPill } from './dom.js';
 import { icon, divisionCover, heroIllustration, eventCover, campaignCover, careerCover } from './icons.js';
 import { handleDemoRequest, isDemoAllowed } from './demo-data.js';
-import { coverMedia } from './media.js';
+import { coverMedia, assocCoverUrl } from './media.js';
 import { openCampaignDetailModal, openEventDetailModal } from './modules/activity-modals.js';
 import { initTheme, initScrollReveal } from './theme.js';
 
@@ -76,7 +76,7 @@ function renderAssociations(activeOnly = false) {
         style: 'cursor:pointer;',
         onClick: () => { location.href = `explore.html#${a.slug}`; },
       },
-        el('div', { class: 'assoc-cover' }, coverMedia(a.coverImageUrl, divisionCover(idx))),
+        el('div', { class: 'assoc-cover' }, coverMedia(assocCoverUrl(a), divisionCover(idx))),
         el('div', { class: 'assoc-body' },
           el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;' },
             statusPill(a.status),

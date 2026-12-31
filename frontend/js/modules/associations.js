@@ -3,7 +3,7 @@
 import { el, clear, pageHeader, statusPill, emptyState } from '../dom.js';
 import { icon, divisionCover } from '../icons.js';
 import { DIVISION_DISTRICTS } from '../demo-data.js';
-import { pickImageFile, coverMedia } from '../media.js';
+import { pickImageFile, coverMedia, assocCoverUrl } from '../media.js';
 
 export async function mount(container, { api, me, hasPermission, toast, signal }) {
   const host = el('div');
@@ -277,7 +277,7 @@ export async function mount(container, { api, me, hasPermission, toast, signal }
       !lockedToOwn ? el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: '← All associations', style: 'margin-bottom:14px;', onClick: showList }) : null,
       el('article', { class: 'assoc-detail-card' },
         el('div', { class: 'assoc-detail-banner cover-wrap' },
-          coverMedia(a.coverImageUrl, divisionCover(idx)),
+          coverMedia(assocCoverUrl(a), divisionCover(idx)),
           canManageThis ? el('button', {
             class: 'cover-edit-btn', type: 'button', text: 'Change Cover',
             onClick: () => pickImageFile(async (url) => {
@@ -384,7 +384,7 @@ export async function mount(container, { api, me, hasPermission, toast, signal }
       const ownCard = !isGlobalAdmin && canManageThisAssoc(a.id);
       grid.append(el('article', { class: 'assoc-card', style: `cursor:pointer;${ownCard ? 'border-color:var(--primary);box-shadow:0 0 0 2px var(--primary-soft);' : ''}`, onClick: () => showDetail(a, idx, false) },
         el('div', { class: 'assoc-cover cover-wrap' },
-          coverMedia(a.coverImageUrl, divisionCover(idx)),
+          coverMedia(assocCoverUrl(a), divisionCover(idx)),
           canManageThisAssoc(a.id) ? el('button', {
             class: 'cover-edit-btn', type: 'button', text: 'Photo',
             style: 'top:8px;right:8px;padding:4px 9px;font-size:11px;',
