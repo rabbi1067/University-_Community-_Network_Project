@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -106,6 +107,24 @@ public class ResearchController {
                 """)
                 .param("reqId", requestId).param("ownerId", UUID.fromString(auth.getName())).update();
         if (updated == 0) throw ApiException.forbidden("RESEARCH_FORBIDDEN", "Only the listing owner can accept requests.");
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/research/{id}")
+    @Transactional
+    public ResponseEntity<Void> delete(@PathVariable UUID id, Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        UUID ownerId = jdbc.sql("SELECT owner_id FROM research_listings WHERE id = :id")
+                .param("id", id)
+                .query(UUID.class)
+                .optional()
+                .orElseThrow(() -> ApiException.notFound("RESEARCH_NOT_FOUND", "Research listing not found."));
+        boolean isMod = scopeAuth.hasPermission(actorId, "OPPORTUNITY_MODERATE", null);
+        if (!ownerId.equals(actorId) && !isMod) {
+            throw ApiException.forbidden("RESEARCH_FORBIDDEN", "Only the owner or a moderator can delete this listing.");
+        }
+        jdbc.sql("DELETE FROM research_listings WHERE id = :id").param("id", id).update();
+        auditLogger.log(actorId, DEFAULT_SEU_ID, null, "RESEARCH_DELETED", "RESEARCH", id, null);
         return ResponseEntity.noContent().build();
     }
 }

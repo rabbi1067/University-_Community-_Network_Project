@@ -197,9 +197,9 @@ export async function mount(container, { api, me, hasPermission, toast, signal }
               onClick: (e) => {
                 e.stopPropagation();
                 pickImageFile(async (url) => {
-                  await api.patch(`/admin/events/${ev.id}/cover`, { coverImageUrl: url });
+                  await api.patch(`/events/${ev.id}`, { coverImageUrl: url });
                   ev.coverImageUrl = url; toast(`Cover updated for ${ev.title}`); load();
-                }, (msg) => toast(msg, true));
+                }, (msg) => toast(msg, true), 'events');
               },
             }) : null
           ),

@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -132,5 +133,19 @@ public class HelpdeskController {
                 .query(UUID.class)
                 .single();
         return ResponseEntity.status(HttpStatus.CREATED).body(new GroupLinkDto(id, req.associationId(), platform, req.title().trim(), req.groupUrl().trim(), "ACTIVE"));
+    }
+
+    @DeleteMapping("/group-links/{id}")
+    @Transactional
+    public ResponseEntity<Void> deleteGroupLink(@PathVariable UUID id, Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        UUID assocId = jdbc.sql("SELECT association_id FROM external_group_links WHERE id = :id")
+                .param("id", id)
+                .query((rs, r) -> rs.getObject("association_id", UUID.class))
+                .optional()
+                .orElseThrow(() -> ApiException.notFound("GROUP_LINK_NOT_FOUND", "Group link not found."));
+        scopeAuth.requirePermission(actorId, "NOTICE_MANAGE", assocId);
+        jdbc.sql("DELETE FROM external_group_links WHERE id = :id").param("id", id).update();
+        return ResponseEntity.noContent().build();
     }
 }

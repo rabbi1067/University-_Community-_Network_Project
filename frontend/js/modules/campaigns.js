@@ -153,9 +153,9 @@ export async function mount(container, { api, associationId, hasPermission, toas
             onClick: (e) => {
               e.stopPropagation();
               pickImageFile(async (url) => {
-                await api.patch(`/admin/campaigns/${c.id}/cover`, { coverImageUrl: url });
+                await api.patch(`/campaigns/${c.id}`, { coverImageUrl: url });
                 c.coverImageUrl = url; toast(`Cover updated for ${c.title}`); load();
-              }, (msg) => toast(msg, true));
+              }, (msg) => toast(msg, true), 'campaigns');
             },
           }) : null
         ),
