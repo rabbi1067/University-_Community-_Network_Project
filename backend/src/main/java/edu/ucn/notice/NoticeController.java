@@ -6,7 +6,9 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -33,6 +35,14 @@ public class NoticeController {
             String audience,
             boolean urgent,
             boolean pinned
+    ) {}
+
+    public record UpdateNoticeRequest(
+            @Size(max = 200) String title,
+            String body,
+            String audience,
+            Boolean urgent,
+            Boolean pinned
     ) {}
 
     @GetMapping("/public/notices")
@@ -66,6 +76,18 @@ public class NoticeController {
     @PostMapping("/notices/{id}/archive")
     public ResponseEntity<Void> archive(@PathVariable UUID id, Authentication auth) {
         noticeService.archive(UUID.fromString(auth.getName()), id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/notices/{id}")
+    public ResponseEntity<Void> update(@PathVariable UUID id, @Valid @RequestBody UpdateNoticeRequest req, Authentication auth) {
+        noticeService.update(UUID.fromString(auth.getName()), id, req.title(), req.body(), req.audience(), req.urgent(), req.pinned());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/notices/{id}")
+    public ResponseEntity<Void> delete(@PathVariable UUID id, Authentication auth) {
+        noticeService.delete(UUID.fromString(auth.getName()), id);
         return ResponseEntity.noContent().build();
     }
 

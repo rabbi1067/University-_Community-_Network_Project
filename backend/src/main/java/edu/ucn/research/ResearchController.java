@@ -97,6 +97,46 @@ public class ResearchController {
         return ResponseEntity.status(HttpStatus.CREATED).body(reqId);
     }
 
+    @GetMapping("/research/requests")
+    public List<java.util.Map<String, Object>> listRequests(Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        return jdbc.sql("""
+                SELECT rr.id, rr.listing_id, rl.title AS listing_title, rr.requester_id,
+                       COALESCE(sp.display_name, u.normalized_email) AS requester_name,
+                       rr.message, rr.status
+                FROM research_requests rr
+                JOIN research_listings rl ON rl.id = rr.listing_id
+                JOIN users u ON u.id = rr.requester_id
+                LEFT JOIN student_profiles sp ON sp.user_id = rr.requester_id
+                WHERE rl.owner_id = :u OR rr.requester_id = :u
+                ORDER BY rr.created_at DESC
+                LIMIT 100
+                """)
+                .param("u", actorId)
+                .query((rs, r) -> java.util.Map.<String, Object>of(
+                        "id", rs.getObject("id", UUID.class),
+                        "listingId", rs.getObject("listing_id", UUID.class),
+                        "listingTitle", String.valueOf(rs.getString("listing_title")),
+                        "requesterId", rs.getObject("requester_id", UUID.class),
+                        "requesterName", String.valueOf(rs.getString("requester_name")),
+                        "message", rs.getString("message") != null ? rs.getString("message") : "",
+                        "status", rs.getString("status")
+                )).list();
+    }
+
+    @PostMapping("/research/requests/{requestId}/decline")
+    @Transactional
+    public ResponseEntity<Void> declineCollaboration(@PathVariable UUID requestId, Authentication auth) {
+        int updated = jdbc.sql("""
+                UPDATE research_requests rr SET status = 'DECLINED'
+                FROM research_listings rl
+                WHERE rr.id = :reqId AND rr.listing_id = rl.id AND rl.owner_id = :ownerId
+                """)
+                .param("reqId", requestId).param("ownerId", UUID.fromString(auth.getName())).update();
+        if (updated == 0) throw ApiException.forbidden("RESEARCH_FORBIDDEN", "Only the listing owner can decline requests.");
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/research/requests/{requestId}/accept")
     @Transactional
     public ResponseEntity<Void> acceptCollaboration(@PathVariable UUID requestId, Authentication auth) {

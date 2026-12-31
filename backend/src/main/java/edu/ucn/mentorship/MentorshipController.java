@@ -40,10 +40,35 @@ public class MentorshipController {
 
     @GetMapping("/mentors")
     public List<MentorDto> listMentors() {
-        return jdbc.sql("SELECT user_id, topics, availability, bio, status FROM mentor_profiles WHERE status = 'ACTIVE'")
+        return jdbc.sql("SELECT user_id, topics, availability, bio, status FROM mentor_profiles WHERE status = 'ACTIVE' LIMIT 100")
                 .query((rs, row) -> new MentorDto(
                         rs.getObject("user_id", UUID.class), rs.getString("topics"),
                         rs.getString("availability"), rs.getString("bio"), rs.getString("status")
+                )).list();
+    }
+
+    @GetMapping("/mentorship/requests")
+    public List<java.util.Map<String, Object>> listRequests(Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        return jdbc.sql("""
+                SELECT mr.id, mr.mentor_id, mr.mentee_id, mr.topic, mr.message, mr.status,
+                       COALESCE(sp.display_name, u.normalized_email) AS mentee_name
+                FROM mentorship_requests mr
+                JOIN users u ON u.id = mr.mentee_id
+                LEFT JOIN student_profiles sp ON sp.user_id = mr.mentee_id
+                WHERE mr.mentor_id = :u OR mr.mentee_id = :u
+                ORDER BY mr.created_at DESC
+                LIMIT 100
+                """)
+                .param("u", actorId)
+                .query((rs, r) -> java.util.Map.<String, Object>of(
+                        "id", rs.getObject("id", UUID.class),
+                        "mentorId", rs.getObject("mentor_id", UUID.class),
+                        "menteeId", rs.getObject("mentee_id", UUID.class),
+                        "menteeName", String.valueOf(rs.getString("mentee_name")),
+                        "topic", String.valueOf(rs.getString("topic")),
+                        "message", rs.getString("message") != null ? rs.getString("message") : "",
+                        "status", rs.getString("status")
                 )).list();
     }
 

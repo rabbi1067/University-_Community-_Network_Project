@@ -160,7 +160,7 @@ public class LostFoundController {
                 SELECT c.id, c.listing_id, c.claimant_id, sp.display_name, c.claimant_phone, c.claimant_email, c.evidence_note, c.status
                 FROM lost_found_claims c
                 LEFT JOIN student_profiles sp ON sp.user_id = c.claimant_id
-                WHERE c.listing_id = :id ORDER BY c.created_at DESC
+                WHERE c.listing_id = :id ORDER BY c.created_at DESC LIMIT 100
                 """)
                 .param("id", id)
                 .query((rs, r) -> new ClaimDto(

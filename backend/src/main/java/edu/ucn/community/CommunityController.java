@@ -215,6 +215,7 @@ public class CommunityController {
                 ))
                 .list();
     }
+    @PostMapping("/content-reports")
     @Transactional
     public ResponseEntity<UUID> report(@Valid @RequestBody ReportRequest req, Authentication auth) {
         boolean hasPost = req.postId() != null;

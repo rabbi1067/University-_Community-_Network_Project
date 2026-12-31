@@ -443,8 +443,11 @@ export async function mount(container, { api, me, associationId, scopedToAssocia
       if (counter) counter.textContent = `${currentIdx + 1} / ${imgs.length}`;
     }
     function startTimer() {
-      if (imgs.length <= 1) return;
-      timer = setInterval(() => go(currentIdx + 1), 2800);
+      if (imgs.length <= 1 || signal?.aborted) return;
+      timer = setInterval(() => {
+        if (signal?.aborted) { clearInterval(timer); return; }
+        go(currentIdx + 1);
+      }, 2800);
       carouselTimers.push(timer);
     }
     function resetTimer() {

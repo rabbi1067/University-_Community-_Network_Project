@@ -118,6 +118,56 @@ public class WelfareController {
                 """).param("assocId", associationId).query(this::mapRow).list();
     }
 
+    @GetMapping("/help-requests/community")
+    public List<HelpRequestDto> communityHelpQueue(Authentication auth) {
+        return jdbc.sql("""
+                SELECT id, reference, association_id, requester_id, category, urgency, status, coarse_location, resolution_summary
+                FROM help_requests
+                WHERE status IN ('SUBMITTED', 'VERIFIED', 'IN_PROGRESS')
+                ORDER BY created_at DESC LIMIT 100
+                """).query(this::mapRow).list();
+    }
+
+    @PostMapping("/help-requests/{id}/offer")
+    @Transactional
+    public ResponseEntity<Void> offerHelp(@PathVariable UUID id, Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        int updated = jdbc.sql("UPDATE help_requests SET status = 'IN_PROGRESS', updated_at = now() WHERE id = :id AND status IN ('SUBMITTED', 'VERIFIED')")
+                .param("id", id).update();
+        if (updated == 0) throw ApiException.notFound("CASE_NOT_FOUND", "Open help request not found.");
+        auditLogger.log(actorId, DEFAULT_SEU_ID, null, "HELP_OFFERED", "HELP_REQUEST", id, "Offered assistance");
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/help-requests/{id}/verify")
+    @Transactional
+    public ResponseEntity<Void> verify(@PathVariable UUID id, Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        UUID assocId = jdbc.sql("SELECT association_id FROM help_requests WHERE id = :id")
+                .param("id", id).query((rs, row) -> rs.getObject("association_id", UUID.class))
+                .optional().orElseThrow(() -> ApiException.notFound("CASE_NOT_FOUND", "Help request not found."));
+        scopeAuth.requirePermission(actorId, "WELFARE_MANAGE", assocId);
+        jdbc.sql("UPDATE help_requests SET status = 'VERIFIED', updated_at = now() WHERE id = :id")
+                .param("id", id).update();
+        auditLogger.log(actorId, DEFAULT_SEU_ID, assocId, "HELP_REQUEST_VERIFIED", "HELP_REQUEST", id, "Verified by coordinator");
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/help-requests/{id}/reject")
+    @Transactional
+    public ResponseEntity<Void> reject(@PathVariable UUID id, @Valid @RequestBody(required = false) ResolveRequest req, Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        UUID assocId = jdbc.sql("SELECT association_id FROM help_requests WHERE id = :id")
+                .param("id", id).query((rs, row) -> rs.getObject("association_id", UUID.class))
+                .optional().orElseThrow(() -> ApiException.notFound("CASE_NOT_FOUND", "Help request not found."));
+        scopeAuth.requirePermission(actorId, "WELFARE_MANAGE", assocId);
+        String summary = req != null ? req.summary().trim() : "Rejected by coordinator";
+        jdbc.sql("UPDATE help_requests SET status = 'REJECTED', resolution_summary = :summary, updated_at = now() WHERE id = :id")
+                .param("summary", summary).param("id", id).update();
+        auditLogger.log(actorId, DEFAULT_SEU_ID, assocId, "HELP_REQUEST_REJECTED", "HELP_REQUEST", id, summary);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/help-requests/{id}/resolve")
     @Transactional
     public ResponseEntity<Void> resolve(@PathVariable UUID id, @Valid @RequestBody ResolveRequest req, Authentication auth) {

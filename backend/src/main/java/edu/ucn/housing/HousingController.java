@@ -190,6 +190,44 @@ public class HousingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(reqId);
     }
 
+    @GetMapping("/housing/{id}/contact-requests")
+    public List<java.util.Map<String, Object>> listContactRequests(@PathVariable UUID id, Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        requireOwnerOrModerator(id, actorId);
+        return jdbc.sql("""
+                SELECT hcr.id, hcr.listing_id, hcr.requester_id, COALESCE(sp.display_name, u.normalized_email) AS requester_name,
+                       u.normalized_email AS email, sp.phone, hcr.message, hcr.status, hcr.created_at
+                FROM housing_contact_requests hcr
+                JOIN users u ON u.id = hcr.requester_id
+                LEFT JOIN student_profiles sp ON sp.user_id = hcr.requester_id
+                WHERE hcr.listing_id = :id
+                ORDER BY hcr.created_at DESC
+                LIMIT 100
+                """)
+                .param("id", id)
+                .query((rs, r) -> java.util.Map.<String, Object>of(
+                        "id", rs.getObject("id", UUID.class),
+                        "listingId", rs.getObject("listing_id", UUID.class),
+                        "requesterId", rs.getObject("requester_id", UUID.class),
+                        "requesterName", String.valueOf(rs.getString("requester_name")),
+                        "email", String.valueOf(rs.getString("email")),
+                        "phone", rs.getString("phone") != null ? rs.getString("phone") : "",
+                        "message", rs.getString("message") != null ? rs.getString("message") : "",
+                        "status", rs.getString("status")
+                )).list();
+    }
+
+    @PostMapping("/housing/{id}/mark-booked")
+    @Transactional
+    public ResponseEntity<Void> markBooked(@PathVariable UUID id, Authentication auth) {
+        UUID actorId = UUID.fromString(auth.getName());
+        requireOwnerOrModerator(id, actorId);
+        jdbc.sql("UPDATE housing_listings SET status = 'EXPIRED', seats_available = 0, updated_at = now() WHERE id = :id")
+                .param("id", id).update();
+        auditLogger.log(actorId, DEFAULT_SEU_ID, null, "HOUSING_BOOKED", "HOUSING", id, "Marked booked");
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/housing/contact-requests/{requestId}/accept")
     @Transactional
     public ResponseEntity<Void> acceptContact(@PathVariable UUID requestId, Authentication auth) {

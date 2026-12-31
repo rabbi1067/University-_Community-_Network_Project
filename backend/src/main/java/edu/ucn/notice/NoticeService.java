@@ -150,6 +150,41 @@ public class NoticeService {
     }
 
     @Transactional
+    public void update(UUID actorId, UUID noticeId, String title, String body, String audience, Boolean urgent, Boolean pinned) {
+        UUID assocId = findAssocId(noticeId);
+        scopeAuth.requirePermission(actorId, "NOTICE_MANAGE", assocId);
+        String cleanTitle = (title == null || title.isBlank()) ? null : title.trim();
+        String cleanBody = (body == null || body.isBlank()) ? null : body.trim();
+        String cleanAudience = (audience == null || audience.isBlank()) ? null : audience.trim().toUpperCase();
+        jdbc.sql("""
+                UPDATE notices
+                SET title = COALESCE(:title, title),
+                    body = COALESCE(:body, body),
+                    audience = COALESCE(:audience, audience),
+                    urgent = COALESCE(:urgent, urgent),
+                    pinned = COALESCE(:pinned, pinned),
+                    updated_at = now()
+                WHERE id = :id
+                """)
+                .param("title", cleanTitle)
+                .param("body", cleanBody)
+                .param("audience", cleanAudience)
+                .param("urgent", urgent)
+                .param("pinned", pinned)
+                .param("id", noticeId)
+                .update();
+        auditLogger.log(actorId, DEFAULT_SEU_ID, assocId, "NOTICE_UPDATED", "NOTICE", noticeId, cleanTitle);
+    }
+
+    @Transactional
+    public void delete(UUID actorId, UUID noticeId) {
+        UUID assocId = findAssocId(noticeId);
+        scopeAuth.requirePermission(actorId, "NOTICE_MANAGE", assocId);
+        jdbc.sql("DELETE FROM notices WHERE id = :id").param("id", noticeId).update();
+        auditLogger.log(actorId, DEFAULT_SEU_ID, assocId, "NOTICE_DELETED", "NOTICE", noticeId, null);
+    }
+
+    @Transactional
     public void markRead(UUID actorId, UUID noticeId) {
         jdbc.sql("""
                 INSERT INTO notice_reads (notice_id, user_id)

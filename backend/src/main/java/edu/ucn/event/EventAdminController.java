@@ -123,6 +123,7 @@ public class EventAdminController {
                 LEFT JOIN student_profiles sp ON sp.user_id = r.user_id
                 WHERE r.event_id = :eventId
                 ORDER BY r.registered_at DESC
+                LIMIT 200
                 """)
                 .param("eventId", id)
                 .query((rs, row) -> new AttendeeDto(
