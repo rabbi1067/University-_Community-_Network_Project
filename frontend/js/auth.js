@@ -13,10 +13,28 @@ const msg = document.getElementById('auth-message');
 const demoList = document.getElementById('demo-role-list');
 const demoStrip = document.getElementById('demo-preview-strip');
 
-// Gracefully hide broken hero photo fallback (keeps emerald brand gradient crisp)
-document.querySelector('.auth-hero-img')?.addEventListener('error', (e) => {
-  e.currentTarget.style.display = 'none';
-});
+// Load real DB-backed Login hero image from /api/v1/public/site-settings (no broken fallback!)
+(async () => {
+  const visual = document.querySelector('.auth-brand-visual');
+  if (!visual) return;
+  try {
+    const res = await fetch('/api/v1/public/site-settings', { credentials: 'include' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const url = String(data?.loginHeroImageUrl || '').trim();
+    if (url && (url.startsWith('https://') || url.startsWith('data:image/'))) {
+      const img = el('img', {
+        class: 'auth-hero-img',
+        src: url,
+        alt: 'Southeast University students collaborating on campus',
+      });
+      img.addEventListener('error', () => img.remove(), { once: true });
+      visual.prepend(img);
+    }
+  } catch {
+    // Keep clean emerald gradient when backend is offline or no hero image is set in DB
+  }
+})();
 
 // Render compact role chooser ONLY on localhost / preview (strictly hidden on Render/prod!)
 if (demoList && demoStrip && isDemoAllowed()) {

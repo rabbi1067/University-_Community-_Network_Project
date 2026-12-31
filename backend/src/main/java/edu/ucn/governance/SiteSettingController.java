@@ -26,7 +26,10 @@ public class SiteSettingController {
 
     private static final UUID DEFAULT_SEU_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
-    public record SiteSettingsBody(@Size(max = 7_000_000) String exploreHeroImageUrl) {}
+    public record SiteSettingsBody(
+            @Size(max = 7_000_000) String exploreHeroImageUrl,
+            @Size(max = 7_000_000) String loginHeroImageUrl
+    ) {}
 
     private final JdbcClient jdbc;
     private final ScopeAuthorization scopeAuth;
@@ -40,11 +43,10 @@ public class SiteSettingController {
 
     @GetMapping("/public/site-settings")
     public Map<String, String> getPublicSettings() {
-        String banner = jdbc.sql("SELECT setting_value FROM site_settings WHERE setting_key = 'explore_hero_image_url'")
-                .query((rs, r) -> rs.getString("setting_value"))
-                .optional()
-                .orElse(null);
-        return Map.of("exploreHeroImageUrl", banner != null ? banner : "");
+        return Map.of(
+                "exploreHeroImageUrl", readSetting("explore_hero_image_url"),
+                "loginHeroImageUrl", readSetting("login_hero_image_url")
+        );
     }
 
     @PatchMapping("/admin/site-settings")
@@ -53,23 +55,40 @@ public class SiteSettingController {
         UUID actorId = UUID.fromString(auth.getName());
         scopeAuth.requirePermission(actorId, "ASSOCIATION_MANAGE", null);
 
-        String val = body.exploreHeroImageUrl() == null || body.exploreHeroImageUrl().isBlank()
-                ? null
-                : body.exploreHeroImageUrl();
+        if (body.exploreHeroImageUrl() != null) {
+            saveSetting("explore_hero_image_url", body.exploreHeroImageUrl(), actorId);
+            auditLogger.log(actorId, DEFAULT_SEU_ID, null, "SITE_BANNER_UPDATED", "ASSOCIATION", null, "Updated Explore hero banner image");
+        }
+        if (body.loginHeroImageUrl() != null) {
+            saveSetting("login_hero_image_url", body.loginHeroImageUrl(), actorId);
+            auditLogger.log(actorId, DEFAULT_SEU_ID, null, "LOGIN_HERO_UPDATED", "ASSOCIATION", null, "Updated Login hero image");
+        }
 
+        return getPublicSettings();
+    }
+
+    private String readSetting(String key) {
+        return jdbc.sql("SELECT setting_value FROM site_settings WHERE setting_key = :k")
+                .param("k", key)
+                .query((rs, r) -> rs.getString("setting_value"))
+                .optional()
+                .filter(v -> v != null && !v.isBlank())
+                .orElse("");
+    }
+
+    private void saveSetting(String key, String raw, UUID actorId) {
+        String val = (raw == null || raw.isBlank()) ? null : raw.trim();
         jdbc.sql("""
                 INSERT INTO site_settings (setting_key, setting_value, updated_by, updated_at)
-                VALUES ('explore_hero_image_url', :val, :actor, now())
+                VALUES (:k, :val, :actor, now())
                 ON CONFLICT (setting_key)
                 DO UPDATE SET setting_value = EXCLUDED.setting_value,
                               updated_by = EXCLUDED.updated_by,
                               updated_at = now()
                 """)
+                .param("k", key)
                 .param("val", val)
                 .param("actor", actorId)
                 .update();
-
-        auditLogger.log(actorId, DEFAULT_SEU_ID, null, "SITE_BANNER_UPDATED", "ASSOCIATION", null, "Updated Explore hero banner image");
-        return Map.of("exploreHeroImageUrl", val != null ? val : "");
     }
 }
