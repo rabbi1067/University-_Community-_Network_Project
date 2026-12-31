@@ -1,7 +1,7 @@
 // Admin User & Multi-Division Role Management
 // • Pastel KPI summary + Role Filter Tags (Super Admin, Central Admin, President, Assoc. Admin, Committee, Student, Alumni)
 // • Direct Edit, Role Assignment, and Suspend / Activate actions via clean modals!
-import { el, clear, pageHeader, statusPill, dataTable, emptyState } from '../dom.js';
+import { el, clear, pageHeader, statusPill, dataTable, emptyState, confirmDeleteModal } from '../dom.js';
 
 function initials(name) {
   return String(name || 'U').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
@@ -169,30 +169,17 @@ export async function mount(container, { api, me, toast, signal }) {
   }
 
   function openDeleteModal(u) {
-    const dlg = document.getElementById('modal-host');
-    const body = document.getElementById('modal-content');
-    clear(body);
-    const form = el('form', { class: 'form-grid' },
-      el('h3', { text: `Delete User — ${u.displayName}` }),
-      el('p', { class: 'small muted', text: `This permanently removes ${u.email} from the workspace and logs the deletion in Audit Logs.` }),
-      el('div', { class: 'field' }, el('label', { text: 'Confirmation Reason' }), el('textarea', { name: 'reason', rows: 2, required: true, placeholder: 'Reason for deleting this user...' })),
-      el('div', { class: 'row-actions', style: 'justify-content:flex-end;' },
-        el('button', { class: 'btn btn-outline', type: 'button', text: 'Cancel', onClick: () => dlg.close() }),
-        el('button', { class: 'btn btn-danger', type: 'submit', text: 'Confirm Delete' })
-      )
-    );
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const reason = String(new FormData(form).get('reason') || '').trim();
-      try {
+    confirmDeleteModal({
+      title: `Delete User — ${u.displayName}`,
+      description: `This safely deactivates ${u.email}, revokes all active roles, and records the deletion in Audit Logs.`,
+      requireReason: true,
+      confirmLabel: 'Delete User',
+      onConfirm: async (reason) => {
         await api.del(`/admin/users/${u.userId}?reason=${encodeURIComponent(reason)}`);
         toast(`${u.displayName} deleted`);
-        dlg.close();
         load();
-      } catch (err) { toast(err.message, true); }
+      },
     });
-    body.append(form);
-    dlg.showModal();
   }
 
   function paint() {

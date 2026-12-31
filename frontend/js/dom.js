@@ -92,3 +92,77 @@ export function dataTable(headers, rows) {
     )
   );
 }
+
+/**
+ * Production-grade type-DELETE confirmation modal (GitHub / Stripe pattern).
+ * Confirm button stays disabled until the user types "DELETE" (case-insensitive).
+ * Optional requireReason adds an audit-log reason textarea.
+ */
+export function confirmDeleteModal({ title, description, requireReason = false, confirmLabel = 'Confirm Delete', onConfirm }) {
+  const dlg = document.getElementById('modal-host');
+  const body = document.getElementById('modal-content');
+  if (!dlg || !body) return;
+  clear(body);
+
+  const confirmBtn = el('button', {
+    class: 'btn btn-danger',
+    type: 'submit',
+    disabled: true,
+    text: confirmLabel,
+    style: 'opacity:0.5;cursor:not-allowed;',
+  });
+  const confirmInput = el('input', {
+    type: 'text',
+    name: 'confirmWord',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    placeholder: 'Type DELETE to confirm',
+    style: 'border-color:var(--danger);font-weight:700;letter-spacing:0.04em;',
+  });
+  const reasonInput = requireReason
+    ? el('textarea', { name: 'reason', rows: 2, required: true, placeholder: 'Reason for deleting (audit logged)...' })
+    : null;
+
+  confirmInput.addEventListener('input', () => {
+    const ok = confirmInput.value.trim().toUpperCase() === 'DELETE';
+    confirmBtn.disabled = !ok;
+    confirmBtn.style.opacity = ok ? '1' : '0.5';
+    confirmBtn.style.cursor = ok ? 'pointer' : 'not-allowed';
+  });
+
+  const form = el('form', { class: 'form-grid' },
+    el('div', { style: 'display:grid;gap:6px;' },
+      el('h3', { style: 'color:var(--danger);', text: title || 'Confirm Permanent Delete' }),
+      el('p', { class: 'small muted', text: description || 'This action cannot be undone. All linked records will be updated accordingly.' })
+    ),
+    reasonInput ? el('div', { class: 'field' }, el('label', { text: 'Audit Reason' }), reasonInput) : null,
+    el('div', { class: 'field' },
+      el('label', {}, 'Type ', el('strong', { style: 'color:var(--danger);', text: 'DELETE' }), ' to unlock confirmation:'),
+      confirmInput
+    ),
+    el('div', { class: 'row-actions', style: 'justify-content:flex-end;margin-top:4px;' },
+      el('button', { class: 'btn btn-outline', type: 'button', text: 'Cancel', onClick: () => dlg.close() }),
+      confirmBtn
+    )
+  );
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (confirmInput.value.trim().toUpperCase() !== 'DELETE') return;
+    const reason = reasonInput ? reasonInput.value.trim() : '';
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Deleting...';
+    try {
+      await onConfirm?.(reason);
+      dlg.close();
+    } catch (err) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = confirmLabel;
+      showToast(err?.message || 'Delete failed.', true);
+    }
+  });
+
+  body.append(form);
+  dlg.showModal();
+  setTimeout(() => confirmInput.focus(), 40);
+}
