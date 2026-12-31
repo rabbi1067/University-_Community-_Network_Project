@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sign in — UCN · Southeast University</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23176b56'/%3E%3Ctext x='16' y='22' text-anchor='middle' fill='white' font-family='Georgia,serif' font-size='19' font-weight='700'%3EU%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap">
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">U</span>
+        <span><strong>UCN</strong><small>Southeast University</small></span>
+      </a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="index.html#services">Services</a>
+        <a href="explore.html">Associations</a>
+        <a href="index.html#activities">Activities</a>
+        <a href="index.html#campaigns">Campaigns</a>
+        <a href="index.html#blood">Blood</a>
+        <a href="index.html#notices">Notices</a>
+        <a href="index.html#memories">Blog</a>
+      </nav>
+      <div class="top-actions">
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label="Toggle theme"></button>
+        <a class="btn btn-sm" id="nav-signin-btn" href="login.html#login" aria-current="page">Sign in</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="auth-shell">
+    <div class="auth-stack">
+      <div class="auth-split">
+        <!-- Left Visual Campus Showcase -->
+        <section class="auth-brand-panel auth-brand-visual" aria-label="UCN community">
+          <img class="auth-hero-img" src="assets/ucn-campus-login.jpg" alt="Southeast University students collaborating on campus" />
+          <div class="auth-hero-scrim" aria-hidden="true"></div>
+          <div class="auth-hero-overlay">
+            <span class="eyebrow">Southeast University</span>
+            <h2>One campus. Eight divisions.</h2>
+            <ul class="auth-points">
+              <li>Verified division associations &amp; committees</li>
+              <li>Blood calls, events, welfare &amp; housing</li>
+              <li>Jobs, mentorship, research &amp; alumni directory</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Right Clean Form Panel -->
+        <section class="auth-form-panel" aria-label="Account form">
+          <div id="auth-message" class="banner hidden" role="status"></div>
+          <div id="auth-form-host"></div>
+        </section>
+      </div>
+
+      <!-- Compact Demo Role Chooser (localhost preview ONLY — hidden automatically in production!) -->
+      <section class="demo-strip hidden" id="demo-preview-strip" aria-label="Local demo preview roles">
+        <div class="demo-strip-head">
+          <strong>Local Preview · Quick Role Switch</strong>
+          <span class="pill warn">Hidden on Deploy</span>
+        </div>
+        <div class="demo-chip-grid" id="demo-role-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="toast-region" id="toast-region" aria-live="polite"></div>
+  <script type="module" src="js/auth.js"></script>
+</body>
+</html>

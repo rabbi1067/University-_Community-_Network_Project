@@ -1,0 +1,14 @@
+# Keep local secrets, dev configs & build artifacts out of the Docker image on Render
+target/
+src/main/resources/application-local.yml
+src/main/resources/application-local.yaml
+src/main/resources/application-secret*.yml
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.log
+.git
+.gitignore

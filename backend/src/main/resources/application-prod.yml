@@ -1,0 +1,70 @@
+# Strict production profile for Render (SPRING_PROFILES_ACTIVE=prod)
+# Zero hardcoded secrets or dev fallbacks — fails fast if any required env var is missing.
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:8}
+      minimum-idle: 2
+      connection-timeout: 5000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      url: ${REDIS_URL}
+      timeout: 3s
+
+  session:
+    store-type: redis
+    redis:
+      namespace: ucn:session
+    timeout: 2h
+
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        name: UCN_SESSION
+        http-only: true
+        secure: true
+        same-site: lax
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+
+logging:
+  level:
+    root: INFO
+    edu.ucn: INFO
+    org.springframework.security: WARN
+
+ucn:
+  public-url: ${APP_PUBLIC_URL}
+  cors:
+    allowed-origins: ${APP_ALLOWED_ORIGINS}
+  oauth:
+    google-client-id: ${GOOGLE_CLIENT_ID:}
+  cloudinary:
+    cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+    api-key: ${CLOUDINARY_API_KEY:}
+    api-secret: ${CLOUDINARY_API_SECRET:}
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    name: ${BOOTSTRAP_ADMIN_NAME:UCN Super Admin}
