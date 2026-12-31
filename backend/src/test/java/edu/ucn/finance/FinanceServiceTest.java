@@ -26,8 +26,11 @@ class FinanceServiceTest {
 
     @Test
     void submitDonation_zeroOrNegativeAmount_throwsBadRequest() {
+        var input = new FinanceService.DonationInput(
+                UUID.randomUUID(), "DONATION", "GENERAL", null, "Relief", "Donor", "BKASH", "TXN-1", BigDecimal.ZERO, "RCP-1", null
+        );
         assertThatThrownBy(() -> financeService.submitDonation(
-                UUID.randomUUID(), UUID.randomUUID(), BigDecimal.ZERO, "RCP-1"
+                UUID.randomUUID(), input
         )).isInstanceOf(ApiException.class).hasMessageContaining("greater than zero");
     }
 

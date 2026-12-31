@@ -38,7 +38,7 @@ class AuthControllerTest {
         when(userRepository.existsByNormalizedEmail("dup@seu.edu.bd")).thenReturn(true);
 
         assertThatThrownBy(() -> authController.register(
-                new AuthController.RegisterRequest("Dup@SEU.edu.bd", "strongpass123", "Student", "01711223344")
+                new AuthController.RegisterRequest("Dup@SEU.edu.bd", "strongpass123", "Student", "01711223344", "dhaka", "Dhaka", null)
         )).isInstanceOf(ApiException.class).hasMessageContaining("email already exists");
     }
 
@@ -48,14 +48,14 @@ class AuthControllerTest {
         when(profileRepository.existsByPhone("01711223344")).thenReturn(true);
 
         assertThatThrownBy(() -> authController.register(
-                new AuthController.RegisterRequest("new@seu.edu.bd", "strongpass123", "Student", "+8801711-223344")
+                new AuthController.RegisterRequest("new@seu.edu.bd", "strongpass123", "Student", "+8801711-223344", "dhaka", "Dhaka", null)
         )).isInstanceOf(ApiException.class).hasMessageContaining("phone number already exists");
     }
 
     @Test
     void register_invalidPhone_throwsBadRequest() {
         assertThatThrownBy(() -> authController.register(
-                new AuthController.RegisterRequest("new@seu.edu.bd", "strongpass123", "Student", "12345")
+                new AuthController.RegisterRequest("new@seu.edu.bd", "strongpass123", "Student", "12345", "dhaka", "Dhaka", null)
         )).isInstanceOf(ApiException.class).hasMessageContaining("valid Bangladesh phone");
     }
 

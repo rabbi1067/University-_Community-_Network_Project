@@ -39,7 +39,7 @@ class StudentServicesAndGovernanceTest {
     void career_rejectsJavascriptUrl() {
         CareerController controller = new CareerController(jdbc, scopeAuth, auditLogger);
         var req = new CareerController.CreateCareerRequest(
-                "Intern", "Acme", "INTERNSHIP", "desc", "Dhaka", "javascript:alert(1)", LocalDate.now().plusDays(10)
+                "Intern", "Acme", "INTERNSHIP", "desc", "Dhaka", "Java", "15000", true, null, "javascript:alert(1)", LocalDate.now().plusDays(10)
         );
         assertThatThrownBy(() -> controller.create(req, auth(UUID.randomUUID())))
                 .isInstanceOf(ApiException.class)
@@ -60,7 +60,7 @@ class StudentServicesAndGovernanceTest {
     void housing_rejectsNegativeRent() {
         HousingController controller = new HousingController(jdbc, scopeAuth, auditLogger);
         var req = new HousingController.CreateHousingRequest(
-                "Banani", "MESS", "Room", new BigDecimal("-500"), LocalDate.now(), "WiFi"
+                "Banani", null, null, null, "MESS", "Room", new BigDecimal("-500"), null, 1, "ANY", LocalDate.now(), "WiFi", null, null, null, "Owner", "01711223344", null, "owner@seu.edu.bd"
         );
         assertThatThrownBy(() -> controller.create(req, auth(UUID.randomUUID())))
                 .isInstanceOf(ApiException.class)
@@ -71,7 +71,7 @@ class StudentServicesAndGovernanceTest {
     void lostFound_rejectsInvalidKind() {
         LostFoundController controller = new LostFoundController(jdbc, scopeAuth, auditLogger);
         var req = new LostFoundController.CreateLostFoundRequest(
-                "STOLEN", "ID", "Card", "desc", "Campus"
+                "STOLEN", "ID", "Card", "desc", "Campus", null, "Student", "01711223344", null, "student@seu.edu.bd", null
         );
         assertThatThrownBy(() -> controller.create(req, auth(UUID.randomUUID())))
                 .isInstanceOf(ApiException.class)
