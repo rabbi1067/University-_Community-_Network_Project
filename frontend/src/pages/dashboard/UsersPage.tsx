@@ -5,6 +5,7 @@ import {
   Edit3,
   PauseCircle,
   PlayCircle,
+  RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -15,6 +16,8 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api, readCached } from '../../lib/api';
+import { BLOOD_GROUPS } from '../../lib/config';
+import { DIVISION_DISTRICTS } from '../../lib/demo-data.js';
 import { sortLatest } from '../../lib/media';
 import {
   ConfirmDeleteModal,
@@ -39,6 +42,34 @@ const ROLE_OPTIONS = [
   'SUPER_ADMIN',
 ];
 
+const ROLE_BADGE_STYLES: Record<string, string> = {
+  SUPER_ADMIN: 'bg-purple-600/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
+  CENTRAL_ADMIN: 'bg-indigo-600/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+  ASSOCIATION_ADMIN: 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  TREASURER: 'bg-sky-600/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+  COMMITTEE_MEMBER: 'bg-teal-600/15 text-teal-700 dark:text-teal-300 border-teal-500/30',
+  ALUMNI: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
+  MEMBER: 'bg-cyan-600/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+  STUDENT: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/25',
+};
+
+const STATUS_TAGS = [
+  { value: 'ALL', label: 'Any Status' },
+  { value: 'ACTIVE', label: 'Active' },
+  { value: 'SUSPENDED', label: 'Suspended' },
+  { value: 'BLOCKED', label: 'Blocked' },
+  { value: 'DEACTIVATED', label: 'Deactivated' },
+];
+
+function findDivisionForDistrict(district?: string): string {
+  if (!district) return 'dhaka';
+  const target = district.trim().toLowerCase();
+  for (const [div, list] of Object.entries(DIVISION_DISTRICTS)) {
+    if (list.some((d) => d.toLowerCase() === target)) return div;
+  }
+  return 'dhaka';
+}
+
 export function UsersPage() {
   const { hasRole } = useAuth();
   const { showToast } = useToast();
@@ -50,16 +81,26 @@ export function UsersPage() {
     return sortLatest(Array.isArray(cached) ? cached : (cached?.items || []), ['createdAt']);
   });
   const [roleFilter, setRoleFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(() => !readCached('/admin/users?page=0&size=100'));
+  const [refreshing, setRefreshing] = useState(false);
 
+  // Full Edit modal state
   const [editTarget, setEditTarget] = useState<AdminUserItem | null>(null);
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editPhone, setEditPhone] = useState('');
+  const [editStudentId, setEditStudentId] = useState('');
   const [editDept, setEditDept] = useState('');
+  const [editBatch, setEditBatch] = useState('');
+  const [editDivision, setEditDivision] = useState('dhaka');
+  const [editDistrict, setEditDistrict] = useState(DIVISION_DISTRICTS.dhaka[0]);
+  const [editUpazila, setEditUpazila] = useState('');
+  const [editBlood, setEditBlood] = useState('');
+  const [editAddress, setEditAddress] = useState('');
 
   const [roleTarget, setRoleTarget] = useState<AdminUserItem | null>(null);
   const [nextRole, setNextRole] = useState('STUDENT');
@@ -69,45 +110,66 @@ export function UsersPage() {
 
   const [deleteTarget, setDeleteTarget] = useState<AdminUserItem | null>(null);
 
-  const loadUsers = useCallback(async () => {
+  const loadUsers = useCallback(async (silent = false) => {
+    if (!silent) setRefreshing(true);
     try {
       const res = await api.get<{ items?: AdminUserItem[] } | AdminUserItem[]>('/admin/users?page=0&size=100');
       const arr = Array.isArray(res) ? res : (res?.items || []);
       setUsers(sortLatest(arr, ['createdAt']));
     } catch {
-      setUsers([]);
+      if (!silent) showToast('Failed to refresh users.', true);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, []);
+  }, [showToast]);
 
-  useEffect(() => { loadUsers(); }, [loadUsers]);
+  useEffect(() => { loadUsers(true); }, [loadUsers]);
 
-  const roleTabs = useMemo(() => {
-    const s = new Set<string>(['ALL']);
-    users.forEach((u) => { if (u.roleCode) s.add(u.roleCode); });
-    return Array.from(s);
+  const roleCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    users.forEach((u) => {
+      const r = u.roleCode || 'STUDENT';
+      map.set(r, (map.get(r) || 0) + 1);
+    });
+    return map;
   }, [users]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return users.filter((u) => {
-      const rOk = roleFilter === 'ALL' || u.roleCode === roleFilter;
-      const qOk =
-        !q ||
-        `${u.displayName || ''} ${u.email} ${u.roleCode || ''} ${u.associationName || ''} ${u.phone || ''}`
-          .toLowerCase()
-          .includes(q);
-      return rOk && qOk;
+      const r = u.roleCode || 'STUDENT';
+      if (roleFilter !== 'ALL' && r !== roleFilter) return false;
+      if (statusFilter !== 'ALL' && u.status !== statusFilter) return false;
+      if (!q) return true;
+      return `${u.displayName || ''} ${u.email} ${r} ${u.associationName || ''} ${u.phone || ''} ${u.departmentName || ''} ${u.homeDistrict || ''} ${u.homeUpazila || ''} ${u.studentNumber || ''}`
+        .toLowerCase()
+        .includes(q);
     });
-  }, [users, roleFilter, query]);
+  }, [users, roleFilter, statusFilter, query]);
 
-  useEffect(() => { setPage(0); }, [roleFilter, query, pageSize]);
+  useEffect(() => { setPage(0); }, [roleFilter, statusFilter, query, pageSize]);
 
   const visible = filtered.slice(page * pageSize, page * pageSize + pageSize);
 
   const isProtected = (u: AdminUserItem) =>
     !isSuper && ['SUPER_ADMIN', 'CENTRAL_ADMIN'].includes(String(u.roleCode || ''));
+
+  const openEdit = (u: AdminUserItem) => {
+    const div = findDivisionForDistrict(u.homeDistrict);
+    setEditTarget(u);
+    setEditName(u.displayName || '');
+    setEditEmail(u.email || '');
+    setEditPhone(u.phone || '');
+    setEditStudentId(u.studentNumber || '');
+    setEditDept(u.departmentName || '');
+    setEditBatch(u.batchLabel || '');
+    setEditDivision(div);
+    setEditDistrict(u.homeDistrict || DIVISION_DISTRICTS[div]?.[0] || '');
+    setEditUpazila(u.homeUpazila || '');
+    setEditBlood(u.bloodGroup || '');
+    setEditAddress(u.presentAddress || '');
+  };
 
   const submitEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,11 +179,17 @@ export function UsersPage() {
         displayName: editName.trim(),
         email: editEmail.trim().toLowerCase(),
         phone: editPhone.trim() || undefined,
+        studentNumber: editStudentId.trim() || undefined,
         departmentName: editDept.trim() || undefined,
+        batchLabel: editBatch.trim() || undefined,
+        homeDistrict: editDistrict.trim() || undefined,
+        homeUpazila: editUpazila.trim() || undefined,
+        bloodGroup: editBlood.trim() || undefined,
+        presentAddress: editAddress.trim() || undefined,
       });
       showToast('User account updated.');
       setEditTarget(null);
-      loadUsers();
+      loadUsers(true);
     } catch (err: any) {
       showToast(err?.message || 'Could not update user.', true);
     }
@@ -134,7 +202,7 @@ export function UsersPage() {
       await api.post(`/admin/users/${roleTarget.userId}/role`, { roleCode: nextRole });
       showToast(`Assigned role ${nextRole.replaceAll('_', ' ')}.`);
       setRoleTarget(null);
-      loadUsers();
+      loadUsers(true);
     } catch (err: any) {
       showToast(err?.message || 'Could not update role.', true);
     }
@@ -147,150 +215,331 @@ export function UsersPage() {
       await api.post(`/admin/users/${statusTarget.user.userId}/${statusTarget.action}`, { reason: statusReason.trim() });
       showToast(`User ${statusTarget.action}d.`);
       setStatusTarget(null); setStatusReason('');
-      loadUsers();
+      loadUsers(true);
     } catch (err: any) {
       showToast(err?.message || 'Action failed.', true);
     }
   };
 
+  const hasFilters = Boolean(query.trim()) || roleFilter !== 'ALL' || statusFilter !== 'ALL';
+
   return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="font-display text-3xl font-bold">User Management</h1>
-        <p className="text-sm text-[var(--muted)]">Full account governance with server-enforced protected-role guards and audit-logged deletions.</p>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink)]">User Management</h1>
+          <p className="text-xs sm:text-sm text-[var(--muted)]">Manage roles, emails, phone numbers, home divisions, districts & account access.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => loadUsers(false)}
+          disabled={refreshing}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+        </button>
       </div>
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard value={users.length} label="Total Accounts" sub="registered users" icon={<Users className="w-5 h-5" />} tone="emerald" />
         <KpiCard value={users.filter((u) => u.status === 'ACTIVE').length} label="Active" sub="currently enabled" icon={<CheckCircle2 className="w-5 h-5" />} tone="teal" />
         <KpiCard value={users.filter((u) => u.verificationStatus === 'VERIFIED').length} label="Verified" sub="identity approved" icon={<ShieldCheck className="w-5 h-5" />} tone="sky" />
         <KpiCard value={users.filter((u) => ['SUSPENDED', 'BLOCKED', 'DEACTIVATED'].includes(u.status)).length} label="Restricted" sub="suspended or blocked" icon={<ShieldAlert className="w-5 h-5" />} tone="rose" />
       </section>
 
-      <div className="glass-card rounded-2xl p-3 flex flex-col gap-3">
-        <div className="relative md:w-80">
-          <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, email, role..."
-            className="w-full rounded-xl pl-9 pr-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {roleTabs.map((r) => (
+      {/* Full-width Search + Role & Status Tags */}
+      <div className="glass-card rounded-2xl p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, email, phone, student ID, department, district, upazila, role..."
+              className="w-full rounded-xl pl-9 pr-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+            />
+          </div>
+          {hasFilters && (
             <button
-              key={r}
               type="button"
-              onClick={() => setRoleFilter(r)}
-              className={`px-3 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${
-                roleFilter === r ? 'accent-gradient text-white' : 'bg-[var(--surface-alt)] text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
+              onClick={() => { setQuery(''); setRoleFilter('ALL'); setStatusFilter('ALL'); }}
+              className="px-3 py-2 rounded-xl text-xs font-extrabold border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
             >
-              {r === 'ALL' ? 'All Roles' : r.replaceAll('_', ' ')}
+              Clear
             </button>
-          ))}
+          )}
+        </div>
+
+        {/* Role Tags */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setRoleFilter('ALL')}
+            className={`px-3 py-1 rounded-full text-xs font-extrabold border transition ${
+              roleFilter === 'ALL'
+                ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]'
+            }`}
+          >
+            All Roles ({users.length})
+          </button>
+          {ROLE_OPTIONS.slice().reverse().map((r) => {
+            const count = roleCounts.get(r) || 0;
+            const active = roleFilter === r;
+            return (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRoleFilter(active ? 'ALL' : r)}
+                className={`px-3 py-1 rounded-full text-xs font-extrabold border transition ${
+                  active
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                    : count > 0
+                    ? 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line)] hover:border-emerald-500/40'
+                    : 'bg-[var(--surface)] text-[var(--muted)]/75 border-[var(--line)]/70 hover:text-[var(--ink)]'
+                }`}
+              >
+                {r.replaceAll('_', ' ')} {count > 0 ? `(${count})` : ''}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Status Tags */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line)]/70">
+          {STATUS_TAGS.map((t) => {
+            const active = statusFilter === t.value;
+            return (
+              <button
+                key={t.value}
+                type="button"
+                onClick={() => setStatusFilter(t.value)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition border ${
+                  active
+                    ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-950 dark:border-slate-200'
+                    : 'bg-transparent text-[var(--muted)] border-transparent hover:bg-[var(--surface-alt)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {loading ? (
         <SkeletonTable rows={8} />
       ) : visible.length === 0 ? (
-        <EmptyState title="No users found" />
+        <EmptyState title="No users found" subtitle="Try clearing your search or role/status filters." />
       ) : (
-        <div className="glass-card rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[var(--line)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] bg-[var(--surface-alt)]/60">
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-3">Role & Association</th>
-                  <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-3">Verification</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {visible.map((u) => {
-                  const locked = isProtected(u);
-                  return (
-                    <tr key={u.userId} className="hover:bg-[var(--surface-alt)]/40 transition-colors">
-                      <td className="py-3 px-4">
-                        <p className="font-extrabold text-[var(--ink)]">{u.displayName || 'Unnamed'}</p>
-                        <p className="text-xs text-[var(--muted)]">{u.email}</p>
-                      </td>
-                      <td className="py-3 px-3 text-xs">
-                        <p className="font-extrabold text-[var(--primary)]">{(u.roleCode || 'STUDENT').replaceAll('_', ' ')}</p>
-                        <p className="text-[var(--muted)]">{u.associationName || 'University-wide'}</p>
-                      </td>
-                      <td className="py-3 px-3"><StatusPill status={u.status} /></td>
-                      <td className="py-3 px-3"><StatusPill status={u.verificationStatus || 'UNVERIFIED'} /></td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center justify-end gap-1.5 flex-nowrap">
-                          {!locked ? (
-                            <>
-                              <IconBtn
-                                title="Edit user (incl. email)"
-                                onClick={() => {
-                                  setEditTarget(u);
-                                  setEditName(u.displayName || '');
-                                  setEditEmail(u.email || '');
-                                  setEditPhone(u.phone || '');
-                                  setEditDept(u.departmentName || '');
-                                }}
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </IconBtn>
-                              <IconBtn
-                                title="Change role"
-                                variant="primary"
-                                onClick={() => { setRoleTarget(u); setNextRole(u.roleCode || 'STUDENT'); }}
-                              >
-                                <ShieldPlus className="w-3.5 h-3.5" />
-                              </IconBtn>
-                              {u.status === 'ACTIVE' ? (
-                                <IconBtn title="Suspend" variant="warn" onClick={() => setStatusTarget({ user: u, action: 'suspend' })}>
-                                  <PauseCircle className="w-3.5 h-3.5" />
-                                </IconBtn>
-                              ) : (
-                                <IconBtn title="Activate" variant="primary" onClick={() => setStatusTarget({ user: u, action: 'activate' })}>
-                                  <PlayCircle className="w-3.5 h-3.5" />
-                                </IconBtn>
-                              )}
-                              {!['BLOCKED', 'DEACTIVATED'].includes(u.status) && (
-                                <IconBtn title="Block" variant="danger" onClick={() => setStatusTarget({ user: u, action: 'block' })}>
-                                  <Ban className="w-3.5 h-3.5" />
-                                </IconBtn>
-                              )}
-                              <IconBtn title="Delete user" variant="danger" onClick={() => setDeleteTarget(u)}>
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </IconBtn>
-                            </>
-                          ) : (
-                            <span className="text-[11px] font-bold text-[var(--muted)] px-2">Protected</span>
+        <div className="space-y-3">
+          {/* Desktop Table */}
+          <div className="hidden md:block glass-card rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--line)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] bg-[var(--surface-alt)]/60">
+                    <th className="py-3 px-4">User & Contact</th>
+                    <th className="py-3 px-3">Role & Division</th>
+                    <th className="py-3 px-3">Home Location</th>
+                    <th className="py-3 px-3">Status</th>
+                    <th className="py-3 px-3">Verification</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {visible.map((u) => {
+                    const locked = isProtected(u);
+                    const role = u.roleCode || 'STUDENT';
+                    const roleStyle = ROLE_BADGE_STYLES[role] || ROLE_BADGE_STYLES.STUDENT;
+                    const locationText = [u.homeDistrict, u.homeUpazila].filter(Boolean).join(', ');
+                    return (
+                      <tr key={u.userId} className="hover:bg-[var(--surface-alt)]/40 transition-colors">
+                        <td className="py-3 px-4">
+                          <p className="font-extrabold text-[var(--ink)]">{u.displayName || 'Unnamed'}</p>
+                          <p className="text-xs text-[var(--muted)]">{u.email}</p>
+                          {(u.phone || u.departmentName) && (
+                            <p className="text-[11px] text-[var(--muted)]">
+                              {[u.phone, u.departmentName, u.batchLabel].filter(Boolean).join(' · ')}
+                            </p>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="py-3 px-3 text-xs">
+                          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide ${roleStyle}`}>
+                            {role.replaceAll('_', ' ')}
+                          </span>
+                          <p className="text-[11px] text-[var(--muted)] mt-1">{u.associationName || 'University-wide'}</p>
+                        </td>
+                        <td className="py-3 px-3 text-xs text-[var(--muted)]">
+                          {locationText || '—'}
+                        </td>
+                        <td className="py-3 px-3"><StatusPill status={u.status} /></td>
+                        <td className="py-3 px-3"><StatusPill status={u.verificationStatus || 'UNVERIFIED'} /></td>
+                        <td className="py-3 px-4">
+                          <div className="flex items-center justify-end gap-1.5 flex-nowrap">
+                            {!locked ? (
+                              <>
+                                <IconBtn title="Edit user (email, phone, division, district, upazila)" onClick={() => openEdit(u)}>
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </IconBtn>
+                                <IconBtn
+                                  title="Change role"
+                                  variant="primary"
+                                  onClick={() => { setRoleTarget(u); setNextRole(role); }}
+                                >
+                                  <ShieldPlus className="w-3.5 h-3.5" />
+                                </IconBtn>
+                                {u.status === 'ACTIVE' ? (
+                                  <IconBtn title="Suspend" variant="warn" onClick={() => setStatusTarget({ user: u, action: 'suspend' })}>
+                                    <PauseCircle className="w-3.5 h-3.5" />
+                                  </IconBtn>
+                                ) : (
+                                  <IconBtn title="Activate" variant="primary" onClick={() => setStatusTarget({ user: u, action: 'activate' })}>
+                                    <PlayCircle className="w-3.5 h-3.5" />
+                                  </IconBtn>
+                                )}
+                                {!['BLOCKED', 'DEACTIVATED'].includes(u.status) && (
+                                  <IconBtn title="Block" variant="danger" onClick={() => setStatusTarget({ user: u, action: 'block' })}>
+                                    <Ban className="w-3.5 h-3.5" />
+                                  </IconBtn>
+                                )}
+                                <IconBtn title="Delete user" variant="danger" onClick={() => setDeleteTarget(u)}>
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </IconBtn>
+                              </>
+                            ) : (
+                              <span className="text-[11px] font-bold text-[var(--muted)] px-2">Protected</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
+
+          {/* Mobile Cards */}
+          <div className="md:hidden space-y-2.5">
+            {visible.map((u) => {
+              const locked = isProtected(u);
+              const role = u.roleCode || 'STUDENT';
+              const roleStyle = ROLE_BADGE_STYLES[role] || ROLE_BADGE_STYLES.STUDENT;
+              return (
+                <div key={u.userId} className="glass-card rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-sm text-[var(--ink)] truncate">{u.displayName || 'Unnamed'}</p>
+                      <p className="text-[11px] text-[var(--muted)] truncate">{u.email}</p>
+                    </div>
+                    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase shrink-0 ${roleStyle}`}>
+                      {role.replaceAll('_', ' ')}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <StatusPill status={u.status} />
+                    <StatusPill status={u.verificationStatus || 'UNVERIFIED'} />
+                    {u.homeDistrict && (
+                      <span className="text-[11px] text-[var(--muted)]">{u.homeDistrict}{u.homeUpazila ? `, ${u.homeUpazila}` : ''}</span>
+                    )}
+                  </div>
+                  {!locked && (
+                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[var(--line)]/60">
+                      <IconBtn title="Edit user" onClick={() => openEdit(u)}><Edit3 className="w-3.5 h-3.5" /></IconBtn>
+                      <IconBtn title="Change role" variant="primary" onClick={() => { setRoleTarget(u); setNextRole(role); }}><ShieldPlus className="w-3.5 h-3.5" /></IconBtn>
+                      <IconBtn title="Delete user" variant="danger" onClick={() => setDeleteTarget(u)}><Trash2 className="w-3.5 h-3.5" /></IconBtn>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <PaginationBar total={filtered.length} page={page} pageSize={pageSize} onPage={setPage} onSize={setPageSize} />
         </div>
       )}
 
-      {filtered.length > 0 && (
-        <PaginationBar total={filtered.length} page={page} pageSize={pageSize} onPage={setPage} onSize={setPageSize} />
-      )}
-
+      {/* Full Edit User Modal (Name, Email, Phone, Student ID, Dept, Batch, Division, District, Upazila, Blood, Address) */}
       <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title="Edit User Account">
         <form onSubmit={submitEdit} className="space-y-3">
-          <input required value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Full name" className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
-          <input required type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} placeholder="Email address" className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
-          <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} placeholder="Phone" className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
-          <input value={editDept} onChange={(e) => setEditDept(e.target.value)} placeholder="Department" className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
-          <div className="flex justify-end gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Full Name *</label>
+              <input required value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="Full name" className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Email (Admin Editable) *</label>
+              <input required type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} placeholder="Email address" className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Phone (BD)</label>
+              <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} placeholder="017XXXXXXXX" className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Student ID</label>
+              <input value={editStudentId} onChange={(e) => setEditStudentId(e.target.value)} placeholder="e.g. 2022000000001" className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Department</label>
+              <input value={editDept} onChange={(e) => setEditDept(e.target.value)} placeholder="CSE, BBA, EEE..." className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Batch</label>
+              <input value={editBatch} onChange={(e) => setEditBatch(e.target.value)} placeholder="e.g. 65" className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Blood Group</label>
+              <select value={editBlood} onChange={(e) => setEditBlood(e.target.value)} className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]">
+                <option value="">Not set</option>
+                {BLOOD_GROUPS.map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Home Division</label>
+              <select
+                value={editDivision}
+                onChange={(e) => {
+                  const d = e.target.value;
+                  setEditDivision(d);
+                  setEditDistrict(DIVISION_DISTRICTS[d]?.[0] || '');
+                }}
+                className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
+              >
+                {Object.keys(DIVISION_DISTRICTS).map((d) => (
+                  <option key={d} value={d}>{d.charAt(0).toUpperCase() + d.slice(1)}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Home District</label>
+              <select value={editDistrict} onChange={(e) => setEditDistrict(e.target.value)} className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]">
+                {(DIVISION_DISTRICTS[editDivision] || []).map((dist) => (
+                  <option key={dist} value={dist}>{dist}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Home Upazila</label>
+              <input value={editUpazila} onChange={(e) => setEditUpazila(e.target.value)} placeholder="e.g. Savar" className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-extrabold uppercase text-[var(--muted)] mb-1">Present Address</label>
+            <textarea rows={2} value={editAddress} onChange={(e) => setEditAddress(e.target.value)} placeholder="House, road, area..." className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]" />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={() => setEditTarget(null)} className="px-4 py-2 rounded-xl text-sm font-bold border border-[var(--line)]">Cancel</button>
             <button type="submit" className="px-4 py-2 rounded-xl text-sm font-extrabold text-white accent-gradient">Save Changes</button>
           </div>
@@ -331,7 +580,7 @@ export function UsersPage() {
           if (!deleteTarget) return;
           await api.del(`/admin/users/${deleteTarget.userId}?reason=${encodeURIComponent(reason)}`);
           showToast('User deleted and logged.');
-          loadUsers();
+          loadUsers(true);
         }}
       />
     </div>

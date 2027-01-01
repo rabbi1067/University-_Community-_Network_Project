@@ -1,6 +1,7 @@
 package edu.ucn.identity;
 
 import edu.ucn.platform.audit.AuditLogger;
+import edu.ucn.platform.db.PgTime;
 import edu.ucn.platform.error.ApiException;
 import edu.ucn.platform.web.PageResponse;
 import jakarta.validation.Valid;
@@ -23,6 +24,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -61,7 +64,7 @@ public class UserAdminController {
         this.jdbc = jdbc;
     }
 
-    /** Admin & Super Admin CAN update email, phone, studentNumber, status, etc. */
+    /** Admin & Super Admin CAN update email, phone, studentNumber, location, bloodGroup, address, status, etc. */
     public record AdminUpdateUserRequest(
             @Email @Size(max = 254) String email,
             @Size(max = 120) String displayName,
@@ -70,8 +73,33 @@ public class UserAdminController {
             @Size(max = 40) String batchLabel,
             @Size(max = 32) String phone,
             UUID homeGeoId,
+            @Size(max = 80) String homeDistrict,
+            @Size(max = 80) String homeUpazila,
+            @Size(max = 6) String bloodGroup,
+            @Size(max = 300) String presentAddress,
             @Size(max = 24) String status,
             @Size(max = 500) String reason
+    ) {}
+
+    public record AdminUserListItem(
+            UUID userId,
+            String email,
+            String status,
+            String studentNumber,
+            String displayName,
+            String departmentName,
+            String batchLabel,
+            String phone,
+            String verificationStatus,
+            String verificationReason,
+            String roleCode,
+            UUID associationId,
+            String associationName,
+            String homeDistrict,
+            String homeUpazila,
+            String bloodGroup,
+            String presentAddress,
+            Instant createdAt
     ) {}
 
     public record VerificationDecisionRequest(@Size(max = 500) String reason) {}
@@ -122,15 +150,87 @@ public class UserAdminController {
     }
 
     @GetMapping("/admin/users")
-    public PageResponse<UserManagementService.UserProfileDto> listUsers(
+    public PageResponse<AdminUserListItem> listUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             Authentication auth
     ) {
-        return userService.listUsers(
-                currentUserId(auth),
-                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"))
-        );
+        UUID actorId = currentUserId(auth);
+        scopeAuth.requirePermission(actorId, "USER_MANAGE", null);
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        long offset = (long) safePage * safeSize;
+
+        long total = jdbc.sql("SELECT COUNT(1) FROM users").query(Long.class).single();
+
+        List<AdminUserListItem> items = jdbc.sql("""
+                SELECT u.id AS user_id,
+                       u.normalized_email AS email,
+                       u.status AS user_status,
+                       u.created_at,
+                       sp.student_number,
+                       COALESCE(sp.display_name, u.normalized_email) AS display_name,
+                       sp.department_name,
+                       sp.batch_label,
+                       sp.phone,
+                       COALESCE(sp.verification_status, 'UNVERIFIED') AS verification_status,
+                       sp.verification_reason,
+                       sp.home_district,
+                       sp.home_upazila,
+                       sp.blood_group,
+                       sp.present_address,
+                       COALESCE(ra_top.role_code, 'STUDENT') AS role_code,
+                       ra_top.association_id,
+                       ra_top.association_name
+                FROM users u
+                LEFT JOIN student_profiles sp ON sp.user_id = u.id
+                LEFT JOIN LATERAL (
+                    SELECT r.code AS role_code, ra.association_id, a.name AS association_name
+                    FROM role_assignments ra
+                    JOIN roles r ON r.id = ra.role_id
+                    LEFT JOIN associations a ON a.id = ra.association_id
+                    WHERE ra.user_id = u.id AND ra.revoked_at IS NULL
+                    ORDER BY CASE r.code
+                        WHEN 'SUPER_ADMIN' THEN 1
+                        WHEN 'CENTRAL_ADMIN' THEN 2
+                        WHEN 'ASSOCIATION_ADMIN' THEN 3
+                        WHEN 'TREASURER' THEN 4
+                        WHEN 'COMMITTEE_MEMBER' THEN 5
+                        WHEN 'ALUMNI' THEN 6
+                        WHEN 'MEMBER' THEN 7
+                        ELSE 8
+                    END, ra.granted_at DESC
+                    LIMIT 1
+                ) ra_top ON TRUE
+                ORDER BY u.created_at DESC
+                LIMIT :limit OFFSET :offset
+                """)
+                .param("limit", safeSize)
+                .param("offset", offset)
+                .query((rs, row) -> new AdminUserListItem(
+                        rs.getObject("user_id", UUID.class),
+                        rs.getString("email"),
+                        rs.getString("user_status"),
+                        rs.getString("student_number"),
+                        rs.getString("display_name"),
+                        rs.getString("department_name"),
+                        rs.getString("batch_label"),
+                        rs.getString("phone"),
+                        rs.getString("verification_status"),
+                        rs.getString("verification_reason"),
+                        rs.getString("role_code"),
+                        rs.getObject("association_id", UUID.class),
+                        rs.getString("association_name"),
+                        rs.getString("home_district"),
+                        rs.getString("home_upazila"),
+                        rs.getString("blood_group"),
+                        rs.getString("present_address"),
+                        PgTime.readInstant(rs, "created_at")
+                ))
+                .list();
+
+        int totalPages = (int) Math.ceil((double) total / Math.max(1, safeSize));
+        return new PageResponse<>(items, safePage, safeSize, total, totalPages, safePage + 1 < totalPages);
     }
 
     @PatchMapping("/admin/users/{userId}")
@@ -159,6 +259,23 @@ public class UserAdminController {
                         req.reason()
                 )
         );
+        if (req.homeDistrict() != null || req.homeUpazila() != null || req.bloodGroup() != null || req.presentAddress() != null) {
+            jdbc.sql("""
+                    UPDATE student_profiles
+                    SET home_district = COALESCE(:dist, home_district),
+                        home_upazila = COALESCE(:upz, home_upazila),
+                        blood_group = COALESCE(:bg, blood_group),
+                        present_address = COALESCE(:addr, present_address),
+                        updated_at = now()
+                    WHERE user_id = :u
+                    """)
+                    .param("dist", trimOrNull(req.homeDistrict()))
+                    .param("upz", trimOrNull(req.homeUpazila()))
+                    .param("bg", trimOrNull(req.bloodGroup()) != null ? req.bloodGroup().trim().toUpperCase() : null)
+                    .param("addr", trimOrNull(req.presentAddress()))
+                    .param("u", userId)
+                    .update();
+        }
         String afterJson = snapshotUserJson(userId);
         auditLogger.logWithDiff(
                 actorId, DEFAULT_SEU_ID, null,
@@ -345,6 +462,10 @@ public class UserAdminController {
                         + "}")
                 .optional()
                 .orElse(null);
+    }
+
+    private String trimOrNull(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
     }
 
     private String esc(String s) {

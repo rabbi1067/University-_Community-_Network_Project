@@ -60,10 +60,13 @@ export function DashboardLayout() {
   const [gateBusy, setGateBusy] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // Onboarding gate fields
+  // Onboarding gate fields (applies to ALL roles including Admin/Super Admin)
+  const [gateName, setGateName] = useState('');
   const [gatePhone, setGatePhone] = useState('');
+  const [gateDept, setGateDept] = useState('');
   const [gateDivision, setGateDivision] = useState('dhaka');
   const [gateDistrict, setGateDistrict] = useState(DIVISION_DISTRICTS.dhaka[0]);
+  const [gateUpazila, setGateUpazila] = useState('');
   const [gateBlood, setGateBlood] = useState('');
   const [gateAddress, setGateAddress] = useState('');
 
@@ -83,13 +86,18 @@ export function DashboardLayout() {
 
   useEffect(() => {
     if (!me) return;
+    setGateName(me.displayName || '');
     setGatePhone(me.phone || '');
+    setGateDept(me.departmentName || '');
+    setGateUpazila(me.homeUpazila || '');
     setGateBlood(me.bloodGroup || '');
     setGateAddress(me.presentAddress || '');
     const slug = (me.primaryAssociationName || 'dhaka').toLowerCase().split(/\s+/)[0];
     if (DIVISION_DISTRICTS[slug]) {
       setGateDivision(slug);
       setGateDistrict(me.homeDistrict || DIVISION_DISTRICTS[slug][0]);
+    } else if (me.homeDistrict) {
+      setGateDistrict(me.homeDistrict);
     }
   }, [me]);
 
@@ -147,23 +155,30 @@ export function DashboardLayout() {
   const primaryRole = (me?.roles?.[0] || 'STUDENT').replaceAll('_', ' ');
   const assocLabel = me?.primaryAssociationName || (isGlobal ? 'University-wide' : 'Unassigned');
 
-  const showProfileLock = Boolean(me && !isGlobal && me.profileGateLocked && location.pathname !== '/dashboard/profile');
-  const showProfileWarn = Boolean(me && !isGlobal && me.profileIncomplete && !me.profileGateLocked);
+  // Mandatory 7-day profile completion applies to EVERY role (users & admins alike)
+  const showProfileLock = Boolean(me && !me.demoMode && me.profileGateLocked && location.pathname !== '/dashboard/profile');
+  const showProfileWarn = Boolean(me && !me.demoMode && me.profileIncomplete && !me.profileGateLocked);
 
   const handleCompleteGate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = gateName.trim() || me?.displayName || '';
     const cleanPhone = normalizeBdPhone(gatePhone);
+    if (!cleanName) { showToast('Please enter your full name.', true); return; }
     if (!cleanPhone) { showToast('Enter a valid 11-digit BD phone number.', true); return; }
     if (!gateBlood) { showToast('Please select your blood group.', true); return; }
     if (gateAddress.trim().length < 6) { showToast('Please enter your present address.', true); return; }
     setGateBusy(true);
     try {
       await api.patch('/me/profile', {
+        displayName: cleanName,
         phone: cleanPhone,
+        departmentName: gateDept.trim() || undefined,
+        batchLabel: me?.batchLabel || undefined,
+        divisionSlug: gateDivision,
+        district: gateDistrict,
+        upazila: gateUpazila.trim() || undefined,
         bloodGroup: gateBlood,
         presentAddress: gateAddress.trim(),
-        homeDistrict: gateDistrict,
-        associationSlug: gateDivision,
       });
       await refreshMe();
       showToast('Profile completed! Full access unlocked.');
@@ -481,6 +496,27 @@ export function DashboardLayout() {
             <form onSubmit={handleCompleteGate} className="space-y-3 mt-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
+                  <label className="block text-xs font-bold text-[var(--muted)] mb-1">Full Name *</label>
+                  <input
+                    required
+                    value={gateName}
+                    onChange={(e) => setGateName(e.target.value)}
+                    placeholder="Your full name"
+                    className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[var(--muted)] mb-1">Department</label>
+                  <input
+                    value={gateDept}
+                    onChange={(e) => setGateDept(e.target.value)}
+                    placeholder="e.g. CSE, BBA, EEE"
+                    className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
                   <label className="block text-xs font-bold text-[var(--muted)] mb-1">Phone (BD) *</label>
                   <input
                     required
@@ -503,9 +539,9 @@ export function DashboardLayout() {
                   </select>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-[var(--muted)] mb-1">Division *</label>
+                  <label className="block text-xs font-bold text-[var(--muted)] mb-1">Home Division *</label>
                   <select
                     value={gateDivision}
                     onChange={(e) => {
@@ -531,6 +567,15 @@ export function DashboardLayout() {
                       <option key={dist} value={dist}>{dist}</option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[var(--muted)] mb-1">Upazila / Thana</label>
+                  <input
+                    value={gateUpazila}
+                    onChange={(e) => setGateUpazila(e.target.value)}
+                    placeholder="e.g. Savar"
+                    className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
+                  />
                 </div>
               </div>
               <div>

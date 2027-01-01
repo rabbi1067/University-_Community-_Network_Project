@@ -166,7 +166,12 @@ export interface AdminUserItem {
   batchLabel?: string;
   phone?: string;
   roleCode?: string;
+  associationId?: string;
   associationName?: string;
+  homeDistrict?: string;
+  homeUpazila?: string;
+  bloodGroup?: string;
+  presentAddress?: string;
   verificationStatus?: string;
   createdAt?: string;
 }

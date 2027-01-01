@@ -25,16 +25,42 @@ function resolveInitialScope(data: MeResponse | null): string {
   return 'ALL';
 }
 
+function normalizeMe(raw: any): MeResponse | null {
+  if (!raw) return null;
+  const hasProfileCompleteField = typeof raw.profileComplete === 'boolean';
+  const incomplete = hasProfileCompleteField
+    ? !raw.profileComplete
+    : Boolean(raw.profileIncomplete);
+  const daysRemaining =
+    typeof raw.graceDaysLeft === 'number'
+      ? raw.graceDaysLeft
+      : typeof raw.profileDaysRemaining === 'number'
+      ? raw.profileDaysRemaining
+      : 7;
+  const locked =
+    typeof raw.profileRequired === 'boolean'
+      ? raw.profileRequired
+      : Boolean(raw.profileGateLocked);
+  return {
+    ...raw,
+    profileIncomplete: incomplete,
+    profileDaysRemaining: daysRemaining,
+    profileGateLocked: locked,
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [me, setMe] = useState<MeResponse | null>(() => (isDemoActive() ? readCached<MeResponse>('/me') : null));
+  const [me, setMe] = useState<MeResponse | null>(() =>
+    isDemoActive() ? normalizeMe(readCached<MeResponse>('/me')) : null
+  );
   const [loading, setLoading] = useState(false);
   const [associationId, setAssociationId] = useState<string>(() =>
-    resolveInitialScope(isDemoActive() ? readCached<MeResponse>('/me') : null)
+    resolveInitialScope(isDemoActive() ? normalizeMe(readCached<MeResponse>('/me')) : null)
   );
 
   const refreshMe = useCallback(async () => {
     if (isDemoActive()) {
-      const data = readCached<MeResponse>('/me');
+      const data = normalizeMe(readCached<MeResponse>('/me'));
       setMe(data);
       setAssociationId(resolveInitialScope(data));
       setLoading(false);
@@ -42,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setLoading(true);
     try {
-      const data = await api.get<MeResponse>('/me');
+      const data = normalizeMe(await api.get<MeResponse>('/me'));
       setMe(data);
       setAssociationId(resolveInitialScope(data));
       return data;
