@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-display: "Fraunces", Georgia, serif;
@@ -7,28 +8,28 @@
 
 :root {
   color-scheme: light;
-  --bg: #f4f7f5;
-  --surface: rgba(255, 255, 255, 0.88);
-  --surface-solid: #ffffff;
-  --surface-alt: #ebf1ed;
-  --ink: #112420;
-  --muted: #526761;
-  --line: rgba(17, 36, 32, 0.10);
+  --bg: #e7f0eb;
+  --surface: rgba(255, 255, 255, 0.86);
+  --surface-solid: #f8fbf9;
+  --surface-alt: #dae7e0;
+  --ink: #0f241f;
+  --muted: #425c55;
+  --line: rgba(15, 36, 31, 0.13);
   --primary: #0f766e;
   --primary-2: #059669;
-  --primary-soft: rgba(16, 185, 129, 0.12);
+  --primary-soft: rgba(15, 118, 110, 0.14);
   --primary-ink: #ffffff;
   --danger: #dc2626;
-  --danger-soft: rgba(220, 38, 38, 0.10);
+  --danger-soft: rgba(220, 38, 38, 0.12);
   --warn: #b45309;
-  --warn-soft: rgba(245, 158, 11, 0.14);
+  --warn-soft: rgba(217, 119, 6, 0.15);
   --info: #1d4ed8;
-  --info-soft: rgba(59, 130, 246, 0.12);
+  --info-soft: rgba(37, 99, 235, 0.12);
   --hero-a: #064e3b;
   --hero-b: #0f766e;
   --hero-c: #047857;
-  --shadow-card: 0 8px 30px rgba(6, 78, 59, 0.07);
-  --shadow-lg: 0 18px 46px rgba(6, 78, 59, 0.14);
+  --shadow-card: 0 10px 30px rgba(6, 78, 59, 0.09), 0 1px 2px rgba(6, 78, 59, 0.06);
+  --shadow-lg: 0 20px 48px rgba(6, 78, 59, 0.16);
 }
 
 .dark {
@@ -67,6 +68,11 @@
   body {
     margin: 0;
     background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse 75% 45% at 10% -5%, rgba(16, 185, 129, 0.14), transparent 60%),
+      radial-gradient(ellipse 65% 40% at 92% 8%, rgba(20, 184, 166, 0.12), transparent 58%),
+      radial-gradient(ellipse 60% 35% at 50% 100%, rgba(245, 158, 11, 0.08), transparent 65%);
+    background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;

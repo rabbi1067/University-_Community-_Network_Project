@@ -17,19 +17,93 @@ import type {
 } from '../lib/types';
 
 const SERVICES = [
-  { icon: MapPin, label: 'Associations', to: '/explore', tone: 'text-emerald-400 bg-emerald-500/12' },
-  { icon: Droplet, label: 'Blood', to: '/#blood', anchor: true, tone: 'text-rose-400 bg-rose-500/12' },
-  { icon: Heart, label: 'Help Center', to: '/#blood', anchor: true, tone: 'text-orange-400 bg-orange-500/12' },
-  { icon: Calendar, label: 'Events', to: '/#activities', anchor: true, tone: 'text-sky-400 bg-sky-500/12' },
-  { icon: Users, label: 'Volunteers', to: '/#blood', anchor: true, tone: 'text-teal-400 bg-teal-500/12' },
-  { icon: Briefcase, label: 'Career', to: '/login', tone: 'text-amber-400 bg-amber-500/12' },
-  { icon: Award, label: 'Mentorship', to: '/login', tone: 'text-violet-400 bg-violet-500/12' },
-  { icon: BookOpen, label: 'Research', to: '/login', tone: 'text-cyan-400 bg-cyan-500/12' },
-  { icon: Search, label: 'Lost & Found', to: '/login', tone: 'text-yellow-400 bg-yellow-500/12' },
-  { icon: Home, label: 'Housing', to: '/login', tone: 'text-emerald-400 bg-emerald-500/12' },
-  { icon: Compass, label: 'Alumni', to: '/login', tone: 'text-indigo-400 bg-indigo-500/12' },
-  { icon: Bell, label: 'Notices', to: '/#notices', anchor: true, tone: 'text-amber-400 bg-amber-500/12' },
+  {
+    icon: MapPin, label: 'Associations', sub: '8 divisions', to: '/explore',
+    card: 'bg-gradient-to-br from-emerald-100/95 via-emerald-50/90 to-teal-100/80 border-emerald-300/70 dark:from-emerald-950/70 dark:via-emerald-900/40 dark:to-teal-950/60 dark:border-emerald-500/30 hover:border-emerald-400',
+    badge: 'bg-emerald-600 text-white shadow-emerald-600/25',
+  },
+  {
+    icon: Droplet, label: 'Blood', sub: 'Urgent calls', to: '/#blood', anchor: true,
+    card: 'bg-gradient-to-br from-rose-100/95 via-rose-50/90 to-pink-100/80 border-rose-300/70 dark:from-rose-950/70 dark:via-rose-900/40 dark:to-pink-950/60 dark:border-rose-500/30 hover:border-rose-400',
+    badge: 'bg-rose-600 text-white shadow-rose-600/25',
+  },
+  {
+    icon: Heart, label: 'Help Center', sub: 'Private aid', to: '/#blood', anchor: true,
+    card: 'bg-gradient-to-br from-orange-100/95 via-orange-50/90 to-amber-100/80 border-orange-300/70 dark:from-orange-950/70 dark:via-orange-900/40 dark:to-amber-950/60 dark:border-orange-500/30 hover:border-orange-400',
+    badge: 'bg-orange-500 text-white shadow-orange-500/25',
+  },
+  {
+    icon: Calendar, label: 'Events', sub: 'Live schedule', to: '/#activities', anchor: true,
+    card: 'bg-gradient-to-br from-sky-100/95 via-sky-50/90 to-blue-100/80 border-sky-300/70 dark:from-sky-950/70 dark:via-sky-900/40 dark:to-blue-950/60 dark:border-sky-500/30 hover:border-sky-400',
+    badge: 'bg-sky-600 text-white shadow-sky-600/25',
+  },
+  {
+    icon: Users, label: 'Volunteers', sub: 'Join drives', to: '/#blood', anchor: true,
+    card: 'bg-gradient-to-br from-teal-100/95 via-teal-50/90 to-cyan-100/80 border-teal-300/70 dark:from-teal-950/70 dark:via-teal-900/40 dark:to-cyan-950/60 dark:border-teal-500/30 hover:border-teal-400',
+    badge: 'bg-teal-600 text-white shadow-teal-600/25',
+  },
+  {
+    icon: Briefcase, label: 'Career', sub: 'Jobs & intern', to: '/login',
+    card: 'bg-gradient-to-br from-amber-100/95 via-amber-50/90 to-yellow-100/80 border-amber-300/70 dark:from-amber-950/70 dark:via-amber-900/40 dark:to-yellow-950/60 dark:border-amber-500/30 hover:border-amber-400',
+    badge: 'bg-amber-600 text-white shadow-amber-600/25',
+  },
+  {
+    icon: Award, label: 'Mentorship', sub: '1:1 guidance', to: '/login',
+    card: 'bg-gradient-to-br from-violet-100/95 via-violet-50/90 to-purple-100/80 border-violet-300/70 dark:from-violet-950/70 dark:via-violet-900/40 dark:to-purple-950/60 dark:border-violet-500/30 hover:border-violet-400',
+    badge: 'bg-violet-600 text-white shadow-violet-600/25',
+  },
+  {
+    icon: BookOpen, label: 'Research', sub: 'Study teams', to: '/login',
+    card: 'bg-gradient-to-br from-cyan-100/95 via-cyan-50/90 to-sky-100/80 border-cyan-300/70 dark:from-cyan-950/70 dark:via-cyan-900/40 dark:to-sky-950/60 dark:border-cyan-500/30 hover:border-cyan-400',
+    badge: 'bg-cyan-600 text-white shadow-cyan-600/25',
+  },
+  {
+    icon: Search, label: 'Lost & Found', sub: 'Campus items', to: '/login',
+    card: 'bg-gradient-to-br from-yellow-100/95 via-yellow-50/90 to-amber-100/80 border-yellow-300/75 dark:from-yellow-950/65 dark:via-yellow-900/35 dark:to-amber-950/60 dark:border-yellow-500/30 hover:border-yellow-400',
+    badge: 'bg-yellow-500 text-slate-950 shadow-yellow-500/25',
+  },
+  {
+    icon: Home, label: 'Housing', sub: 'Student seats', to: '/login',
+    card: 'bg-gradient-to-br from-green-100/95 via-emerald-50/90 to-lime-100/80 border-green-300/70 dark:from-green-950/70 dark:via-emerald-900/40 dark:to-lime-950/55 dark:border-green-500/30 hover:border-green-400',
+    badge: 'bg-green-600 text-white shadow-green-600/25',
+  },
+  {
+    icon: Compass, label: 'Alumni', sub: 'Grad network', to: '/login',
+    card: 'bg-gradient-to-br from-indigo-100/95 via-indigo-50/90 to-blue-100/80 border-indigo-300/70 dark:from-indigo-950/70 dark:via-indigo-900/40 dark:to-blue-950/60 dark:border-indigo-500/30 hover:border-indigo-400',
+    badge: 'bg-indigo-600 text-white shadow-indigo-600/25',
+  },
+  {
+    icon: Bell, label: 'Notices', sub: 'Official alerts', to: '/#notices', anchor: true,
+    card: 'bg-gradient-to-br from-fuchsia-100/90 via-pink-50/90 to-rose-100/80 border-fuchsia-300/70 dark:from-fuchsia-950/65 dark:via-pink-900/35 dark:to-rose-950/55 dark:border-fuchsia-500/30 hover:border-fuchsia-400',
+    badge: 'bg-fuchsia-600 text-white shadow-fuchsia-600/25',
+  },
 ];
+
+function SectionHeading({
+  eyebrow,
+  title,
+  subtitle,
+  right,
+}: {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  right?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 mb-5">
+      <div>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--primary)] mb-1">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)]" />
+          {eyebrow}
+        </span>
+        <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">{title}</h2>
+        <p className="text-sm text-[var(--muted)] mt-0.5">{subtitle}</p>
+      </div>
+      {right ? <div className="flex items-center gap-2.5 flex-wrap">{right}</div> : null}
+    </div>
+  );
+}
 
 function RevealSection({ id, children, className = '' }: { id?: string; children: React.ReactNode; className?: string }) {
   const { ref, className: rCls } = useScrollReveal<HTMLElement>();
@@ -203,17 +277,35 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* Live Search */}
-        <div className="relative max-w-3xl mx-auto mt-5 z-30">
-          <div className="glass-card rounded-2xl flex items-center gap-3 px-4 py-3">
-            <Search className="w-4 h-4 text-[var(--muted)] shrink-0" />
+        {/* Live Search + Quick Jump */}
+        <div className="relative max-w-3xl mx-auto mt-6 z-30">
+          <div className="glass-card rounded-2xl flex items-center gap-3 px-4 py-3 border-emerald-700/20 dark:border-emerald-400/20 focus-within:ring-2 focus-within:ring-emerald-500/40">
+            <Search className="w-4 h-4 text-[var(--primary)] shrink-0" />
             <input
               type="search"
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
               placeholder="Live search associations, events, notices, blood calls, careers..."
-              className="flex-1 bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
+              className="flex-1 bg-transparent text-sm font-medium text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
             />
+          </div>
+          <div className="flex items-center justify-center gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
+            {[
+              ['Associations', '#associations'],
+              ['Urgent Blood', '#blood'],
+              ['Events', '#activities'],
+              ['Campaigns', '#campaigns'],
+              ['Notices', '#notices'],
+              ['Memories', '#memories'],
+            ].map(([label, href]) => (
+              <a
+                key={label}
+                href={href}
+                className="px-3 py-1 rounded-full text-[11px] font-bold bg-[var(--surface)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--primary)] hover:border-emerald-500/40 whitespace-nowrap transition"
+              >
+                {label}
+              </a>
+            ))}
           </div>
           {searchOpen && (
             <div className="absolute left-0 right-0 mt-2 glass-card bg-[var(--surface-solid)] rounded-2xl overflow-hidden shadow-2xl">
@@ -241,31 +333,35 @@ export function HomePage() {
 
         {/* Services */}
         <RevealSection id="services">
-          <div className="flex items-end justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">Student Services &amp; Support</h2>
-              <p className="text-sm text-[var(--muted)]">Community welfare, blood coordination, and student opportunities.</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setServicesExpanded((v) => !v)}
-              className="sm:hidden text-xs font-extrabold text-[var(--primary)]"
-            >
-              {servicesExpanded ? 'Show less' : 'See all 12'}
-            </button>
-          </div>
-          <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-            {SERVICES.map(({ icon: Icon, label, to, anchor, tone }, idx) => {
+          <SectionHeading
+            eyebrow="Student Hub"
+            title="Student Services & Support"
+            subtitle="One colorful launchpad for community welfare, emergency blood coordination, and campus opportunities."
+            right={
+              <button
+                type="button"
+                onClick={() => setServicesExpanded((v) => !v)}
+                className="sm:hidden text-xs font-extrabold text-[var(--primary)]"
+              >
+                {servicesExpanded ? 'Show less' : 'See all 12'}
+              </button>
+            }
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
+            {SERVICES.map(({ icon: Icon, label, sub, to, anchor, card, badge }, idx) => {
               const hiddenOnMobile = !servicesExpanded && idx >= 6 ? 'hidden sm:flex' : 'flex';
               const inner = (
                 <>
-                  <span className={`w-10 h-10 rounded-xl grid place-items-center ${tone}`}>
+                  <span className={`w-11 h-11 rounded-xl grid place-items-center shadow-md transition-transform duration-200 group-hover:scale-110 ${badge}`}>
                     <Icon className="w-5 h-5" />
                   </span>
-                  <span className="text-xs font-extrabold text-[var(--ink)] text-center">{label}</span>
+                  <div className="text-center">
+                    <div className="text-sm font-extrabold text-[var(--ink)] leading-tight">{label}</div>
+                    <div className="text-[11px] font-semibold text-[var(--muted)] mt-0.5">{sub}</div>
+                  </div>
                 </>
               );
-              const cls = `glass-card glass-card-hover rounded-2xl p-4 ${hiddenOnMobile} flex-col items-center justify-center gap-2`;
+              const cls = `group rounded-2xl border p-4 ${hiddenOnMobile} flex-col items-center justify-center gap-2.5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${card}`;
               return anchor ? (
                 <a key={label} href={to} className={cls}>{inner}</a>
               ) : (
@@ -277,50 +373,72 @@ export function HomePage() {
 
         {/* Associations */}
         <RevealSection id="associations">
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">Explore Associations</h2>
-              <p className="text-sm text-[var(--muted)]">All eight division communities at Southeast University.</p>
-            </div>
-            <div className="flex items-center gap-2">
-              {(['ALL', 'ACTIVE'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setAssocFilter(f)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold border transition ${
-                    assocFilter === f
-                      ? 'bg-[var(--primary-soft)] text-[var(--primary)] border-transparent'
-                      : 'border-[var(--line)] text-[var(--muted)] bg-[var(--surface)]'
-                  }`}
+          <SectionHeading
+            eyebrow="Regional Communities"
+            title="Explore Associations"
+            subtitle="Connect with students and alumni from your home division across Southeast University."
+            right={
+              <>
+                <div className="inline-flex items-center rounded-xl p-1 bg-[var(--surface-alt)] border border-[var(--line)]" role="tablist" aria-label="Filter associations">
+                  {([
+                    ['ALL', `All Divisions (${associations.length || 8})`],
+                    ['ACTIVE', `Active (${associations.filter((a) => a.status === 'ACTIVE').length})`],
+                  ] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={assocFilter === key}
+                      onClick={() => setAssocFilter(key)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-all whitespace-nowrap ${
+                        assocFilter === key
+                          ? 'accent-gradient text-white shadow-sm'
+                          : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <Link
+                  to="/explore"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition whitespace-nowrap"
                 >
-                  {f === 'ALL' ? 'All' : 'Active'}
-                </button>
-              ))}
-              <Link to="/explore" className="text-xs font-extrabold text-[var(--primary)] ml-2 hover:underline">Open hub →</Link>
-            </div>
-          </div>
+                  View All <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </>
+            }
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {!visibleAssocs.length ? (
-              <EmptyState title="No associations found" subtitle="Official division associations will load from the database." />
+              <EmptyState
+                title="Associations are loading"
+                subtitle="Official division associations load live from the server. You can also browse the full directory."
+                action={
+                  <Link to="/explore" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white accent-gradient hover:brightness-110 transition">
+                    Browse Directory <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                }
+              />
             ) : (
               visibleAssocs.map((a) => (
                 <Link
                   key={a.id}
                   to={`/explore/${a.slug}`}
-                  className="glass-card glass-card-hover rounded-2xl overflow-hidden flex flex-col"
+                  className="glass-card glass-card-hover rounded-2xl overflow-hidden flex flex-col group"
                 >
-                  <div className="h-32 overflow-hidden relative">
-                    <CoverMedia src={assocCoverUrl(a)} alt={a.name} fallbackTitle={a.name} />
+                  <div className="h-36 overflow-hidden relative">
+                    <CoverMedia src={assocCoverUrl(a)} alt={a.name} fallbackTitle={a.name} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
                     <div className="absolute top-2.5 left-2.5 flex gap-1.5">
                       <StatusPill status={a.status} />
                     </div>
                   </div>
                   <div className="p-4 flex-1 flex flex-col gap-1.5">
-                    <h3 className="text-base font-extrabold text-[var(--ink)]">{a.name}</h3>
+                    <h3 className="text-base font-extrabold text-[var(--ink)] group-hover:text-[var(--primary)] transition">{a.name}</h3>
                     <p className="text-xs text-[var(--muted)] line-clamp-2 flex-1">{a.description}</p>
                     <span className="text-xs font-extrabold text-[var(--primary)] mt-2 inline-flex items-center gap-1">
-                      {a.status === 'ACTIVE' ? 'Explore & Join' : 'View Details'} <ArrowRight className="w-3.5 h-3.5" />
+                      {a.status === 'ACTIVE' ? 'Explore & Join' : 'View Details'} <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                     </span>
                   </div>
                 </Link>
@@ -331,10 +449,11 @@ export function HomePage() {
 
         {/* Events */}
         <RevealSection id="activities">
-          <div className="mb-4">
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">Upcoming Activities</h2>
-            <p className="text-sm text-[var(--muted)]">Latest events across central and division communities.</p>
-          </div>
+          <SectionHeading
+            eyebrow="Campus Calendar"
+            title="Upcoming Activities"
+            subtitle="Latest workshops, meetups, and programs across central and division communities."
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {!events.length ? (
               <EmptyState title="No upcoming activities yet" subtitle="New central and division events will appear here once published." />
@@ -370,10 +489,11 @@ export function HomePage() {
 
         {/* Campaigns */}
         <RevealSection id="campaigns">
-          <div className="mb-4">
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">Active Campaigns</h2>
-            <p className="text-sm text-[var(--muted)]">Transparent goals and welfare progress.</p>
-          </div>
+          <SectionHeading
+            eyebrow="Welfare Drives"
+            title="Active Campaigns"
+            subtitle="Transparent fundraising goals and community relief progress."
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {!campaigns.length ? (
               <EmptyState title="No active campaigns yet" subtitle="Welfare and relief campaigns will appear here once launched." />
@@ -406,15 +526,16 @@ export function HomePage() {
 
         {/* Blood + Support */}
         <RevealSection id="blood">
-          <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">Urgent Blood Calls (All 8 Divisions)</h2>
-              <p className="text-sm text-[var(--muted)]">Verified requests shared across all eight divisions.</p>
-            </div>
-            <Link to="/login" className="px-4 py-2 rounded-xl text-xs font-extrabold text-white accent-gradient hover:brightness-110 transition">
-              Request / Donate Blood →
-            </Link>
-          </div>
+          <SectionHeading
+            eyebrow="Emergency Network"
+            title="Urgent Blood Calls"
+            subtitle="Verified donor requests shared across all eight divisions."
+            right={
+              <Link to="/login" className="px-4 py-2 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-rose-600 to-red-600 shadow-md shadow-rose-600/20 hover:brightness-110 transition">
+                Request / Donate Blood →
+              </Link>
+            }
+          />
           <div className="glass-card rounded-2xl p-3 flex flex-wrap items-center gap-3 mb-4">
             <input
               type="search"
@@ -490,10 +611,11 @@ export function HomePage() {
 
         {/* Notices */}
         <RevealSection id="notices">
-          <div className="mb-4">
-            <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">Official Notices</h2>
-            <p className="text-sm text-[var(--muted)]">University-wide announcements and briefings.</p>
-          </div>
+          <SectionHeading
+            eyebrow="Announcements"
+            title="Official Notices"
+            subtitle="University-wide briefings and verified public updates."
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {!notices.length ? (
               <EmptyState title="No official notices yet" subtitle="University-wide announcements will appear here once published." />
@@ -518,13 +640,16 @@ export function HomePage() {
 
         {/* Careers */}
         <RevealSection id="careers">
-          <div className="flex items-end justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">Featured Careers &amp; Internships</h2>
-              <p className="text-sm text-[var(--muted)]">Verified summaries — sign in to save or apply.</p>
-            </div>
-            <Link to="/login" className="text-xs font-extrabold text-[var(--primary)] hover:underline">Open Career Portal →</Link>
-          </div>
+          <SectionHeading
+            eyebrow="Opportunities"
+            title="Featured Careers & Internships"
+            subtitle="Verified summaries — sign in to save or apply."
+            right={
+              <Link to="/login" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition">
+                Career Portal <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            }
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {!careers.length ? (
               <EmptyState title="No career or internship listings yet" subtitle="Verified job and internship opportunities will appear here once posted." />
@@ -551,13 +676,16 @@ export function HomePage() {
 
         {/* Blog */}
         <RevealSection id="memories">
-          <div className="flex items-end justify-between gap-3 mb-4">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-semibold text-[var(--ink)]">Campus Memories &amp; Blog</h2>
-              <p className="text-sm text-[var(--muted)]">Highlights from picnics, cultural evenings, and welfare drives.</p>
-            </div>
-            <Link to="/login" className="text-xs font-extrabold text-[var(--primary)] hover:underline">Share a story →</Link>
-          </div>
+          <SectionHeading
+            eyebrow="Community Stories"
+            title="Campus Memories & Blog"
+            subtitle="Highlights from picnics, cultural evenings, and welfare drives."
+            right={
+              <Link to="/login" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-[var(--surface)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)] transition">
+                Share a Story <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            }
+          />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {!blog.length ? (
               <EmptyState title="No campus memories or blog stories yet" subtitle="Photos and stories from campus events will appear here." />

@@ -29,7 +29,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="glass-card rounded-2xl p-8 text-center flex flex-col items-center justify-center gap-2 col-span-full">
+    <div className="rounded-2xl p-8 text-center flex flex-col items-center justify-center gap-2 col-span-full border border-dashed border-emerald-700/25 dark:border-emerald-400/20 bg-gradient-to-br from-emerald-500/[0.06] via-[var(--surface)] to-teal-500/[0.06]">
+      <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] grid place-items-center mb-1">
+        <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)]/70" />
+      </div>
       <p className="text-base font-extrabold text-[var(--ink)]">{title}</p>
       <p className="text-sm text-[var(--muted)] max-w-md">{subtitle}</p>
       {action ? <div className="mt-2">{action}</div> : null}

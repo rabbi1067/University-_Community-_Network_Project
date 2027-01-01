@@ -162,17 +162,22 @@ export function ExplorePage() {
                   className="flex-1 bg-transparent py-1.5 text-sm text-[var(--ink)] focus:outline-none"
                 />
               </div>
-              <div className="flex gap-1.5">
-                {(['ALL', 'ACTIVE'] as const).map((f) => (
+              <div className="inline-flex items-center rounded-xl p-1 bg-[var(--surface-alt)] border border-[var(--line)]" role="tablist">
+                {([
+                  ['ALL', `All Divisions (${assocs.length || 8})`],
+                  ['ACTIVE', `Active (${assocs.filter((a) => a.status === 'ACTIVE').length})`],
+                ] as const).map(([f, lbl]) => (
                   <button
                     key={f}
                     type="button"
+                    role="tab"
+                    aria-selected={filter === f}
                     onClick={() => setFilter(f)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
-                      filter === f ? 'bg-[var(--primary-soft)] text-[var(--primary)]' : 'text-[var(--muted)] hover:bg-[var(--surface-alt)]'
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition whitespace-nowrap ${
+                      filter === f ? 'accent-gradient text-white shadow-sm' : 'text-[var(--muted)] hover:text-[var(--ink)]'
                     }`}
                   >
-                    {f === 'ALL' ? 'All (8)' : 'Active'}
+                    {lbl}
                   </button>
                 ))}
               </div>
