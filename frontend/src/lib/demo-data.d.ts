@@ -16,3 +16,4 @@ export declare function setDemoRoleKey(key: string | null): void;
 export declare function isDemoActive(): boolean;
 export declare function getDemoAccount(): DemoAccount | null;
 export declare function handleDemoRequest(method: string, rawPath: string, body?: unknown): Promise<any> | any;
+export declare function syncLiveDemoImages(): Promise<void>;

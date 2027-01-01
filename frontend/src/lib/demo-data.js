@@ -289,14 +289,14 @@ const storedMedia = loadStoredMedia();
 const storedAssocCovers = storedMedia.assocCovers || {};
 
 const DEFAULT_ASSOC_COVERS = {
-  dhaka: 'assets/ucn-assoc-dhaka.jpg',
-  rajshahi: 'assets/ucn-assoc-rajshahi.jpg',
-  chattogram: 'assets/ucn-assoc-chattogram.jpg',
-  khulna: 'assets/ucn-assoc-khulna.jpg',
-  rangpur: 'assets/ucn-assoc-rangpur.jpg',
-  barishal: 'assets/ucn-assoc-barishal.jpg',
-  sylhet: 'assets/ucn-assoc-sylhet.jpg',
-  mymensingh: 'assets/ucn-assoc-mymensingh.jpg',
+  dhaka: '/assets/ucn-assoc-dhaka.jpg',
+  rajshahi: '/assets/ucn-assoc-rajshahi.jpg',
+  chattogram: '/assets/ucn-assoc-chattogram.jpg',
+  khulna: '/assets/ucn-assoc-khulna.jpg',
+  rangpur: '/assets/ucn-assoc-rangpur.jpg',
+  barishal: '/assets/ucn-assoc-barishal.jpg',
+  sylhet: '/assets/ucn-assoc-sylhet.jpg',
+  mymensingh: '/assets/ucn-assoc-mymensingh.jpg',
 };
 
 const db = {
@@ -485,7 +485,7 @@ const db = {
     {
       id: 'ev-1', title: 'Pitha Utsab 2027', venue: 'SEU Main Plaza · Rajshahi Assoc.',
       capacity: 120, registeredCount: 48, startsAt: '2027-01-24T10:00:00Z', status: 'PUBLISHED', day: '24', month: 'JAN',
-      coverImageUrl: 'assets/ucn-event-pitha.jpg',
+      coverImageUrl: '/assets/ucn-assoc-rajshahi.jpg',
       description: 'Annual cultural festival celebrating winter traditions from Rajshahi & all 8 divisions with homemade pithas, folk music, and student reunions.',
       guests: 'Honorable Vice Chancellor (SEU), Dean of Science & Engineering, Senior Alumni Panel',
       highlights: 'Traditional Pitha Stalls · Live Baul & Folk Music · Freshers Welcome · Photo Booth',
@@ -493,7 +493,7 @@ const db = {
     {
       id: 'ev-2', title: 'Winter Support Distribution', venue: 'Dhaka North Hub · Dhaka Assoc.',
       capacity: 80, registeredCount: 31, startsAt: '2027-01-30T09:00:00Z', status: 'PUBLISHED', day: '30', month: 'JAN',
-      coverImageUrl: 'assets/ucn-campaign-relief.jpg',
+      coverImageUrl: '/assets/ucn-assoc-rangpur.jpg',
       description: 'On-ground relief drive packaging and distributing warm blankets, sweaters, and essential food kits to low-income families.',
       guests: 'Dr. Mahfuzur Rahman (Faculty Advisor), Student Welfare Coordinator',
       highlights: 'Volunteer Briefing 9:00 AM · Carton Sorting · Field Distribution Team A & B',
@@ -501,7 +501,7 @@ const db = {
     {
       id: 'ev-3', title: 'Career & CV Mentoring Session', venue: 'Auditorium 301 · Central',
       capacity: 150, registeredCount: 64, startsAt: '2027-02-06T14:00:00Z', status: 'PUBLISHED', day: '06', month: 'FEB',
-      coverImageUrl: 'assets/ucn-event-career.jpg',
+      coverImageUrl: '/assets/ucn-campus-login.jpg',
       description: 'Hands-on workshop helping CSE, EEE, BBA & Law students build ATS-friendly CVs, prepare for Java/Software interviews, and connect with alumni mentors.',
       guests: 'Ariful Rahman (Sr. Engineer, Pathao), Tasnim Chowdhury (Product Manager, bKash)',
       highlights: 'Live CV Roast · Mock Technical Interviews · Alumni Q&A · Internship Referrals',
@@ -516,7 +516,7 @@ const db = {
     {
       id: 'cp-1', title: 'Winter Clothing & Warmth Drive', scope: 'JOINT', category: 'Welfare',
       status: 'PUBLISHED', progress: 74, raised: '740 / 1,000 sets',
-      coverImageUrl: 'assets/ucn-campaign-relief.jpg',
+      coverImageUrl: '/assets/ucn-assoc-sylhet.jpg',
       objectives: 'Providing warm blankets, jackets, and winter essentials to underprivileged families and day laborers during peak January cold waves.',
       serviceArea: 'Kurigram, Rangpur, Rajshahi Char areas & Tejgaon slum hubs',
       donationInfo: 'Drop off clean winter clothes at SEU Room 402 Desk OR submit a verified BDT pledge (Maker-Checker treasurer approval).',
@@ -524,7 +524,7 @@ const db = {
     {
       id: 'cp-2', title: 'Campus Blood Donation Week', scope: 'CENTRAL', category: 'Health',
       status: 'PUBLISHED', progress: 58, raised: '116 / 200 donors',
-      coverImageUrl: 'assets/ucn-campus-login.jpg',
+      coverImageUrl: '/assets/ucn-campus-login.jpg',
       objectives: 'Building a verified voluntary blood donor pool across all 8 divisions so emergency hospital calls receive instant support.',
       serviceArea: 'SEU Main Campus Plaza · Partnering with Dhaka & Rajshahi Medical Centers',
       donationInfo: 'Register as a voluntary donor inside Welfare & Blood → Blood Calls, or contribute to medical refreshment kits.',
@@ -532,7 +532,7 @@ const db = {
     {
       id: 'cp-3', title: 'Student Textbook Relief Fund', scope: 'DIVISION', category: 'Education',
       status: 'PUBLISHED', progress: 42, raised: '42 / 100 kits',
-      coverImageUrl: 'assets/ucn-event-career.jpg',
+      coverImageUrl: '/assets/ucn-assoc-khulna.jpg',
       objectives: 'Helping financially struggling first-year students receive required semester textbooks, lab manuals, and scientific calculators.',
       serviceArea: 'Southeast University — CSE, EEE, BBA, LAW & TEX Departments',
       donationInfo: 'Donate gently used semester books or pledge BDT 500 per book kit (receipt logged in Finance Ledger).',
@@ -883,12 +883,12 @@ const db = {
       caption: '140+ students and alumni joined our day picnic with traditional games, boat rides & homemade lunch!',
       eventDate: '2026-02-14',
       location: 'Padma Garden, Rajshahi',
-      coverImageUrl: 'assets/ucn-assoc-rajshahi.jpg',
+      coverImageUrl: '/assets/ucn-assoc-rajshahi.jpg',
       images: [
-        'assets/ucn-assoc-rajshahi.jpg',
-        'assets/ucn-event-pitha.jpg',
-        'assets/ucn-assoc-rangpur.jpg',
-        'assets/ucn-campus-login.jpg',
+        '/assets/ucn-assoc-rajshahi.jpg',
+        '/assets/ucn-assoc-rangpur.jpg',
+        '/assets/ucn-assoc-barishal.jpg',
+        '/assets/ucn-campus-login.jpg',
       ],
       likeCount: 42,
       likedByMe: false,
@@ -906,11 +906,11 @@ const db = {
       caption: 'Volunteers delivered warm blankets and winter kits across Tejgaon and Gazipur communities.',
       eventDate: '2026-01-22',
       location: 'Tejgaon & Gazipur Hub, Dhaka',
-      coverImageUrl: 'assets/ucn-campaign-relief.jpg',
+      coverImageUrl: '/assets/ucn-assoc-dhaka.jpg',
       images: [
-        'assets/ucn-campaign-relief.jpg',
-        'assets/ucn-assoc-dhaka.jpg',
-        'assets/ucn-explore-banner.jpg',
+        '/assets/ucn-assoc-dhaka.jpg',
+        '/assets/ucn-assoc-chattogram.jpg',
+        '/assets/ucn-assoc-sylhet.jpg',
       ],
       likeCount: 68,
       likedByMe: true,
@@ -928,12 +928,12 @@ const db = {
       caption: 'Welcoming our newest Southeast University batch with music, drama, and regional stories.',
       eventDate: '2026-03-08',
       location: 'SEU Main Auditorium, Dhaka',
-      coverImageUrl: 'assets/ucn-blog-cultural.jpg',
+      coverImageUrl: '/assets/ucn-assoc-mymensingh.jpg',
       images: [
-        'assets/ucn-blog-cultural.jpg',
-        'assets/ucn-event-career.jpg',
-        'assets/ucn-event-pitha.jpg',
-        'assets/ucn-assoc-dhaka.jpg',
+        '/assets/ucn-assoc-mymensingh.jpg',
+        '/assets/ucn-campus-login.jpg',
+        '/assets/ucn-assoc-khulna.jpg',
+        '/assets/ucn-assoc-dhaka.jpg',
       ],
       likeCount: 31,
       likedByMe: false,
@@ -1073,8 +1073,58 @@ function pushAudit(account, action, resourceType, reason, { associationId = null
   });
 }
 
+let __liveMediaSynced = false;
+/**
+ * Read-only enrichment: pulls live public image URLs from the real database API
+ * (zero mutations to the real database!) so demo accounts showcase real Cloudinary covers
+ * whenever available, while keeping local /assets/ucn-*.jpg fallbacks always working.
+ */
+export async function syncLiveDemoImages() {
+  if (__liveMediaSynced || typeof fetch === 'undefined') return;
+  __liveMediaSynced = true;
+  const safeUrl = (u) => typeof u === 'string' && /^https:\/\//.test(u.trim()) ? u.trim() : null;
+  const readJson = async (url) => {
+    try {
+      const r = await fetch(url, { credentials: 'omit' });
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  };
+  const [assocs, events, camps, blog] = await Promise.all([
+    readJson('/api/v1/public/associations'),
+    readJson('/api/v1/public/events'),
+    readJson('/api/v1/public/campaigns'),
+    readJson('/api/v1/public/blog'),
+  ]);
+  if (Array.isArray(assocs)) {
+    assocs.forEach((la) => {
+      const url = safeUrl(la?.coverImageUrl);
+      if (!url) return;
+      const slug = String(la?.slug || '').toLowerCase();
+      const target = db.associations.find((a) => String(a.slug || '').toLowerCase() === slug);
+      if (target && !storedAssocCovers[target.id]) target.coverImageUrl = url;
+    });
+  }
+  const applyCovers = (live, local) => {
+    if (!Array.isArray(live)) return;
+    live.forEach((item, i) => {
+      const url = safeUrl(item?.coverImageUrl);
+      if (url && local[i]) local[i].coverImageUrl = url;
+      if (Array.isArray(item?.images) && local[i]) {
+        const cleanImgs = item.images.map(safeUrl).filter(Boolean);
+        if (cleanImgs.length) local[i].images = cleanImgs;
+      }
+    });
+  };
+  applyCovers(events, db.events);
+  applyCovers(camps, db.campaigns);
+  applyCovers(blog, db.blogPosts);
+}
+
 export function handleDemoRequest(method, rawPath, body) {
   hydrateDemoDb();
+  if (typeof window !== 'undefined' && !__liveMediaSynced) {
+    syncLiveDemoImages().catch(() => {});
+  }
   const result = dispatchDemoRequest(method, rawPath, body);
   if (method !== 'GET' && method !== 'HEAD' && !rawPath.startsWith('/auth/')) {
     persistDemoDb();
@@ -1183,10 +1233,10 @@ function dispatchDemoRequest(method, rawPath, body) {
     const defaultMeta = {
       bloodGroup: isGoogleNew ? '' : (account?.bloodGroup || 'O+'),
       presentAddress: isGoogleNew ? '' : (account?.presentAddress || 'Tejgaon, Dhaka'),
-      phone: isGoogleNew ? '' : (account?.phone || ''),
+      phone: isGoogleNew ? '' : (account?.phone || '01700-000001'),
       departmentName: account?.departmentName || (isGoogleNew ? '' : 'CSE'),
       batchLabel: account?.batchLabel || (isGoogleNew ? '' : 'Batch 61'),
-      homeDistrict: saved.homeDistrict || '',
+      homeDistrict: saved.homeDistrict || (isGoogleNew ? '' : 'Dhaka'),
       homeUpazila: saved.homeUpazila || '',
       createdAt: account?.createdAt || new Date(Date.now() - (isGoogleNew ? 1 : 2) * 86400000).toISOString(),
     };
@@ -1197,7 +1247,7 @@ function dispatchDemoRequest(method, rawPath, body) {
     const roles = merged.roles || [];
     const isGlobal = roles.includes('SUPER_ADMIN') || roles.includes('CENTRAL_ADMIN');
     const hasDivision = isGlobal || (merged.associations || []).length > 0 || Boolean(String(merged.homeDistrict || '').trim());
-    const complete = Boolean(
+    const complete = !isGoogleNew || Boolean(
       String(merged.bloodGroup || '').trim()
       && String(merged.presentAddress || '').trim()
       && String(merged.phone || '').trim()
