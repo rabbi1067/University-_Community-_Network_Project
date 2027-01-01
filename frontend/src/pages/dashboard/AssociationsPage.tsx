@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { DIVISION_DISTRICTS } from '../../lib/demo-data.js';
-import { assocCoverUrl, uploadImageFile } from '../../lib/media';
+import { assocCoverUrl, sortAssociations, uploadImageFile } from '../../lib/media';
 import { ConfirmDeleteModal, CoverMedia, EmptyState, Modal, StatusPill } from '../../components/ui/UiPrimitives';
 import type { Association } from '../../lib/types';
 
@@ -61,7 +61,7 @@ export function AssociationsPage() {
     setLoading(true);
     try {
       const list = await api.get<Association[]>('/public/associations');
-      const arr = Array.isArray(list) ? list : [];
+      const arr = sortAssociations(Array.isArray(list) ? list : []);
       setAssociations(arr);
       setSelected((prev) => {
         if (prev) return arr.find((a) => a.id === prev.id) || arr[0] || null;
@@ -196,8 +196,8 @@ export function AssociationsPage() {
               <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                    <StatusPill status={selected.status} />
-                    <StatusPill status={selected.membershipOpen ? 'OPEN' : 'CLOSED'} label={selected.membershipOpen ? 'Intake Open' : 'Intake Closed'} />
+                    <StatusPill status={selected.status} overlay />
+                    <StatusPill status={selected.membershipOpen ? 'OPEN' : 'CLOSED'} label={selected.membershipOpen ? 'Intake Open' : 'Intake Closed'} overlay />
                   </div>
                   <h2 className="font-display text-2xl sm:text-3xl font-bold text-white">{selected.name}</h2>
                   {selected.motto && <p className="text-xs text-emerald-100/90 mt-0.5">{selected.motto}</p>}

@@ -5,12 +5,12 @@ import { PublicNavbar } from '../components/layout/PublicNavbar';
 import { Footer } from '../components/layout/Footer';
 import { CoverMedia, EmptyState, StatusPill } from '../components/ui/UiPrimitives';
 import { fetchPublic, readPublicCache } from '../lib/api';
-import { assocCoverUrl } from '../lib/media';
+import { assocCoverUrl, sortAssociations } from '../lib/media';
 import type { Association, CampaignItem, EventItem } from '../lib/types';
 
 export function ExplorePage() {
   const { slug } = useParams();
-  const [assocs, setAssocs] = useState<Association[]>(() => readPublicCache('/public/associations') || []);
+  const [assocs, setAssocs] = useState<Association[]>(() => sortAssociations(readPublicCache<Association[]>('/public/associations') || []));
   const [events, setEvents] = useState<EventItem[]>(() => readPublicCache('/public/events') || []);
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(() => readPublicCache('/public/campaigns') || []);
   const [query, setQuery] = useState('');
@@ -22,7 +22,7 @@ export function ExplorePage() {
       fetchPublic<EventItem[]>('/public/events'),
       fetchPublic<CampaignItem[]>('/public/campaigns'),
     ]).then(([a, e, c]) => {
-      if (a.status === 'fulfilled') setAssocs(a.value || []);
+      if (a.status === 'fulfilled') setAssocs(sortAssociations(a.value || []));
       if (e.status === 'fulfilled') setEvents(e.value || []);
       if (c.status === 'fulfilled') setCampaigns(c.value || []);
     });
@@ -54,7 +54,7 @@ export function ExplorePage() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
                 <div className="absolute bottom-6 left-6 right-6 flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <StatusPill status={selected.status} />
+                    <StatusPill status={selected.status} overlay />
                     <h1 className="text-3xl sm:text-4xl font-semibold text-white mt-2">{selected.name}</h1>
                     <p className="text-sm text-emerald-100/85 mt-1 max-w-2xl">{selected.description}</p>
                   </div>
@@ -191,7 +191,8 @@ export function ExplorePage() {
                   <Link key={a.id} to={`/explore/${a.slug}`} className="glass-card glass-card-hover rounded-2xl overflow-hidden flex flex-col">
                     <div className="h-36 relative overflow-hidden">
                       <CoverMedia src={assocCoverUrl(a)} alt={a.name} fallbackTitle={a.name} />
-                      <div className="absolute top-2.5 left-2.5"><StatusPill status={a.status} /></div>
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                      <div className="absolute top-2.5 left-2.5"><StatusPill status={a.status} overlay /></div>
                     </div>
                     <div className="p-4 flex-1 flex flex-col gap-1.5">
                       <h3 className="text-base font-extrabold text-[var(--ink)]">{a.name}</h3>

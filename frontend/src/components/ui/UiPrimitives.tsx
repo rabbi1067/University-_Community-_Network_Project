@@ -2,18 +2,49 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { optimizeImageUrl } from '../../lib/media';
 
-export function StatusPill({ status, label }: { status?: string; label?: string }) {
+export function StatusPill({
+  status,
+  label,
+  overlay = false,
+}: {
+  status?: string;
+  label?: string;
+  overlay?: boolean;
+}) {
   const s = String(status || '').toUpperCase();
-  let cls = 'bg-[var(--info-soft)] text-[var(--info)]';
-  if (['ACTIVE', 'APPROVED', 'VERIFIED', 'PUBLISHED', 'OPEN', 'RESOLVED', 'CONFIRMED', 'COMPLETED'].includes(s)) {
-    cls = 'bg-[var(--primary-soft)] text-[var(--primary)]';
-  } else if (['PENDING', 'UNDER_REVIEW', 'REVIEW', 'ONBOARDING', 'SUBMITTED', 'WAITLISTED', 'CLAIM_PENDING', 'URGENT'].includes(s)) {
-    cls = 'bg-[var(--warn-soft)] text-[var(--warn)]';
-  } else if (['REJECTED', 'SUSPENDED', 'BLOCKED', 'CANCELLED', 'CLOSED', 'REMOVED', 'ARCHIVED', 'DEACTIVATED', 'EXPIRED'].includes(s)) {
-    cls = 'bg-[var(--danger-soft)] text-[var(--danger)]';
-  }
+  const isOk = ['ACTIVE', 'APPROVED', 'VERIFIED', 'PUBLISHED', 'OPEN', 'RESOLVED', 'CONFIRMED', 'COMPLETED'].includes(s);
+  const isWarn = ['PENDING', 'UNDER_REVIEW', 'REVIEW', 'ONBOARDING', 'ONGOING', 'SUBMITTED', 'WAITLISTED', 'CLAIM_PENDING', 'URGENT'].includes(s);
+  const isBad = ['REJECTED', 'SUSPENDED', 'BLOCKED', 'CANCELLED', 'CLOSED', 'REMOVED', 'ARCHIVED', 'DEACTIVATED', 'EXPIRED'].includes(s);
+
+  const cls = overlay
+    ? isOk
+      ? 'bg-emerald-700/95 text-white border border-emerald-300/40 shadow-md backdrop-blur-sm'
+      : isWarn
+      ? 'bg-amber-600/95 text-white border border-amber-200/45 shadow-md backdrop-blur-sm'
+      : isBad
+      ? 'bg-rose-700/95 text-white border border-rose-300/40 shadow-md backdrop-blur-sm'
+      : 'bg-slate-800/90 text-white border border-white/25 shadow-md backdrop-blur-sm'
+    : isOk
+    ? 'bg-[var(--primary-soft)] text-[var(--primary)] border border-emerald-600/20 dark:border-emerald-400/25'
+    : isWarn
+    ? 'bg-[var(--warn-soft)] text-[var(--warn)] border border-amber-600/25 dark:border-amber-400/30'
+    : isBad
+    ? 'bg-[var(--danger-soft)] text-[var(--danger)] border border-rose-600/25 dark:border-rose-400/30'
+    : 'bg-[var(--info-soft)] text-[var(--info)] border border-blue-600/20 dark:border-blue-400/25';
+
+  const dot = overlay
+    ? 'bg-white'
+    : isOk
+    ? 'bg-emerald-600 dark:bg-emerald-400'
+    : isWarn
+    ? 'bg-amber-600 dark:bg-amber-400'
+    : isBad
+    ? 'bg-rose-600 dark:bg-rose-400'
+    : 'bg-blue-600 dark:bg-blue-400';
+
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide uppercase whitespace-nowrap ${cls}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold tracking-wide uppercase whitespace-nowrap ${cls}`}>
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} aria-hidden="true" />
       {label || s.replaceAll('_', ' ') || 'INFO'}
     </span>
   );

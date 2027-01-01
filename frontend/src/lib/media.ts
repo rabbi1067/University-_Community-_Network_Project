@@ -121,6 +121,21 @@ export async function uploadImageFile(file: File, folder = 'general'): Promise<s
   throw new Error('Could not process the selected image.');
 }
 
+export function sortAssociations<T extends { status?: string; name?: string }>(items: T[]): T[] {
+  const rank = (status?: string) => {
+    const s = String(status || '').toUpperCase();
+    if (s === 'ACTIVE') return 0;
+    if (s === 'ONGOING' || s === 'ONBOARDING') return 1;
+    if (s === 'PENDING' || s === 'UNDER_REVIEW') return 2;
+    return 3;
+  };
+  return [...(Array.isArray(items) ? items : [])].sort((a, b) => {
+    const r = rank(a.status) - rank(b.status);
+    if (r !== 0) return r;
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+}
+
 export function sortLatest<T extends Record<string, any>>(
   items: T[],
   keys: string[] = ['createdAt', 'publishedAt', 'publishAt', 'startsAt', 'eventDate', 'deadline']

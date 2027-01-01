@@ -179,7 +179,7 @@ export function ActivitiesPage() {
               <article key={ev.id} className="glass-card glass-card-hover rounded-2xl overflow-hidden flex flex-col">
                 <div className="h-44 relative">
                   <CoverMedia src={ev.coverImageUrl} alt={ev.title} fallbackTitle={ev.title} variant="teal" />
-                  <div className="absolute top-3 left-3"><StatusPill status={ev.status} /></div>
+                  <div className="absolute top-3 left-3"><StatusPill status={ev.status} overlay /></div>
                 </div>
                 <div className="p-4 flex-1 flex flex-col gap-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--primary)]">{ev.associationName || 'UCN'}</p>
@@ -221,7 +221,7 @@ export function ActivitiesPage() {
                 <article key={c.id} className="glass-card glass-card-hover rounded-2xl overflow-hidden flex flex-col">
                   <div className="h-44 relative">
                     <CoverMedia src={c.coverImageUrl} alt={c.title} fallbackTitle={c.title} variant="amber" />
-                    <div className="absolute top-3 left-3"><StatusPill status={c.status} /></div>
+                    <div className="absolute top-3 left-3"><StatusPill status={c.status} overlay /></div>
                   </div>
                   <div className="p-4 flex-1 flex flex-col gap-2">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--warn)]">{c.serviceArea || c.associationName || 'Welfare'}</p>

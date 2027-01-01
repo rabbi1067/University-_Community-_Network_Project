@@ -9,7 +9,7 @@ import { Footer } from '../components/layout/Footer';
 import { CoverMedia, EmptyState, Modal, StatusPill } from '../components/ui/UiPrimitives';
 import { ImageCarousel } from '../components/ui/ImageCarousel';
 import { fetchPublic, readPublicCache } from '../lib/api';
-import { assocCoverUrl, formatDateTime, sortLatest } from '../lib/media';
+import { assocCoverUrl, formatDateTime, sortAssociations, sortLatest } from '../lib/media';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 import type {
   Association, BlogPostItem, BloodCallItem, CampaignItem,
@@ -17,66 +17,18 @@ import type {
 } from '../lib/types';
 
 const SERVICES = [
-  {
-    icon: MapPin, label: 'Associations', sub: '8 divisions', to: '/explore',
-    card: 'bg-gradient-to-br from-emerald-100/95 via-emerald-50/90 to-teal-100/80 border-emerald-300/70 dark:from-emerald-950/70 dark:via-emerald-900/40 dark:to-teal-950/60 dark:border-emerald-500/30 hover:border-emerald-400',
-    badge: 'bg-emerald-600 text-white shadow-emerald-600/25',
-  },
-  {
-    icon: Droplet, label: 'Blood', sub: 'Urgent calls', to: '/#blood', anchor: true,
-    card: 'bg-gradient-to-br from-rose-100/95 via-rose-50/90 to-pink-100/80 border-rose-300/70 dark:from-rose-950/70 dark:via-rose-900/40 dark:to-pink-950/60 dark:border-rose-500/30 hover:border-rose-400',
-    badge: 'bg-rose-600 text-white shadow-rose-600/25',
-  },
-  {
-    icon: Heart, label: 'Help Center', sub: 'Private aid', to: '/#blood', anchor: true,
-    card: 'bg-gradient-to-br from-orange-100/95 via-orange-50/90 to-amber-100/80 border-orange-300/70 dark:from-orange-950/70 dark:via-orange-900/40 dark:to-amber-950/60 dark:border-orange-500/30 hover:border-orange-400',
-    badge: 'bg-orange-500 text-white shadow-orange-500/25',
-  },
-  {
-    icon: Calendar, label: 'Events', sub: 'Live schedule', to: '/#activities', anchor: true,
-    card: 'bg-gradient-to-br from-sky-100/95 via-sky-50/90 to-blue-100/80 border-sky-300/70 dark:from-sky-950/70 dark:via-sky-900/40 dark:to-blue-950/60 dark:border-sky-500/30 hover:border-sky-400',
-    badge: 'bg-sky-600 text-white shadow-sky-600/25',
-  },
-  {
-    icon: Users, label: 'Volunteers', sub: 'Join drives', to: '/#blood', anchor: true,
-    card: 'bg-gradient-to-br from-teal-100/95 via-teal-50/90 to-cyan-100/80 border-teal-300/70 dark:from-teal-950/70 dark:via-teal-900/40 dark:to-cyan-950/60 dark:border-teal-500/30 hover:border-teal-400',
-    badge: 'bg-teal-600 text-white shadow-teal-600/25',
-  },
-  {
-    icon: Briefcase, label: 'Career', sub: 'Jobs & intern', to: '/login',
-    card: 'bg-gradient-to-br from-amber-100/95 via-amber-50/90 to-yellow-100/80 border-amber-300/70 dark:from-amber-950/70 dark:via-amber-900/40 dark:to-yellow-950/60 dark:border-amber-500/30 hover:border-amber-400',
-    badge: 'bg-amber-600 text-white shadow-amber-600/25',
-  },
-  {
-    icon: Award, label: 'Mentorship', sub: '1:1 guidance', to: '/login',
-    card: 'bg-gradient-to-br from-violet-100/95 via-violet-50/90 to-purple-100/80 border-violet-300/70 dark:from-violet-950/70 dark:via-violet-900/40 dark:to-purple-950/60 dark:border-violet-500/30 hover:border-violet-400',
-    badge: 'bg-violet-600 text-white shadow-violet-600/25',
-  },
-  {
-    icon: BookOpen, label: 'Research', sub: 'Study teams', to: '/login',
-    card: 'bg-gradient-to-br from-cyan-100/95 via-cyan-50/90 to-sky-100/80 border-cyan-300/70 dark:from-cyan-950/70 dark:via-cyan-900/40 dark:to-sky-950/60 dark:border-cyan-500/30 hover:border-cyan-400',
-    badge: 'bg-cyan-600 text-white shadow-cyan-600/25',
-  },
-  {
-    icon: Search, label: 'Lost & Found', sub: 'Campus items', to: '/login',
-    card: 'bg-gradient-to-br from-yellow-100/95 via-yellow-50/90 to-amber-100/80 border-yellow-300/75 dark:from-yellow-950/65 dark:via-yellow-900/35 dark:to-amber-950/60 dark:border-yellow-500/30 hover:border-yellow-400',
-    badge: 'bg-yellow-500 text-slate-950 shadow-yellow-500/25',
-  },
-  {
-    icon: Home, label: 'Housing', sub: 'Student seats', to: '/login',
-    card: 'bg-gradient-to-br from-green-100/95 via-emerald-50/90 to-lime-100/80 border-green-300/70 dark:from-green-950/70 dark:via-emerald-900/40 dark:to-lime-950/55 dark:border-green-500/30 hover:border-green-400',
-    badge: 'bg-green-600 text-white shadow-green-600/25',
-  },
-  {
-    icon: Compass, label: 'Alumni', sub: 'Grad network', to: '/login',
-    card: 'bg-gradient-to-br from-indigo-100/95 via-indigo-50/90 to-blue-100/80 border-indigo-300/70 dark:from-indigo-950/70 dark:via-indigo-900/40 dark:to-blue-950/60 dark:border-indigo-500/30 hover:border-indigo-400',
-    badge: 'bg-indigo-600 text-white shadow-indigo-600/25',
-  },
-  {
-    icon: Bell, label: 'Notices', sub: 'Official alerts', to: '/#notices', anchor: true,
-    card: 'bg-gradient-to-br from-fuchsia-100/90 via-pink-50/90 to-rose-100/80 border-fuchsia-300/70 dark:from-fuchsia-950/65 dark:via-pink-900/35 dark:to-rose-950/55 dark:border-fuchsia-500/30 hover:border-fuchsia-400',
-    badge: 'bg-fuchsia-600 text-white shadow-fuchsia-600/25',
-  },
+  { icon: MapPin, label: 'Associations', to: '/explore', cls: 'svc-sage' },
+  { icon: Droplet, label: 'Blood', to: '/#blood', anchor: true, cls: 'svc-rose' },
+  { icon: Heart, label: 'Help Center', to: '/#blood', anchor: true, cls: 'svc-peach' },
+  { icon: Calendar, label: 'Events', to: '/#activities', anchor: true, cls: 'svc-sky' },
+  { icon: Users, label: 'Volunteers', to: '/#blood', anchor: true, cls: 'svc-sage' },
+  { icon: Briefcase, label: 'Career', to: '/login', cls: 'svc-gold' },
+  { icon: Award, label: 'Mentorship', to: '/login', cls: 'svc-lavender' },
+  { icon: BookOpen, label: 'Research', to: '/login', cls: 'svc-sky' },
+  { icon: Search, label: 'Lost & Found', to: '/login', cls: 'svc-gold' },
+  { icon: Home, label: 'Housing', to: '/login', cls: 'svc-sage' },
+  { icon: Compass, label: 'Alumni', to: '/login', cls: 'svc-lavender' },
+  { icon: Bell, label: 'Notices', to: '/#notices', anchor: true, cls: 'svc-peach' },
 ];
 
 function SectionHeading({
@@ -155,7 +107,7 @@ function SeeMoreBtn({ total, limit, expanded, onToggle }: { total: number; limit
 }
 
 export function HomePage() {
-  const [associations, setAssociations] = useState<Association[]>(() => readPublicCache('/public/associations') || []);
+  const [associations, setAssociations] = useState<Association[]>(() => sortAssociations(readPublicCache<Association[]>('/public/associations') || []));
   const [events, setEvents] = useState<EventItem[]>(() => readPublicCache('/public/events') || []);
   const [campaigns, setCampaigns] = useState<CampaignItem[]>(() => readPublicCache('/public/campaigns') || []);
   const [notices, setNotices] = useState<NoticeItem[]>(() => readPublicCache('/public/notices') || []);
@@ -190,7 +142,7 @@ export function HomePage() {
       fetchPublic<CareerItem[]>('/public/careers'),
       fetchPublic<BlogPostItem[]>('/public/blog'),
     ]).then(([a, e, c, n, b, cr, bl]) => {
-      if (a.status === 'fulfilled') setAssociations(Array.isArray(a.value) ? a.value : []);
+      if (a.status === 'fulfilled') setAssociations(sortAssociations(Array.isArray(a.value) ? a.value : []));
       if (e.status === 'fulfilled') setEvents(sortLatest(e.value, ['createdAt', 'startsAt']));
       if (c.status === 'fulfilled') setCampaigns(sortLatest(c.value, ['createdAt']));
       if (n.status === 'fulfilled') setNotices(sortLatest(n.value, ['publishAt', 'publishedAt', 'createdAt']));
@@ -347,25 +299,20 @@ export function HomePage() {
               </button>
             }
           />
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
-            {SERVICES.map(({ icon: Icon, label, sub, to, anchor, card, badge }, idx) => {
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            {SERVICES.map(({ icon: Icon, label, to, anchor, cls: toneCls }, idx) => {
               const hiddenOnMobile = !servicesExpanded && idx >= 6 ? 'hidden sm:flex' : 'flex';
               const inner = (
                 <>
-                  <span className={`w-11 h-11 rounded-xl grid place-items-center shadow-md transition-transform duration-200 group-hover:scale-110 ${badge}`}>
-                    <Icon className="w-5 h-5" />
-                  </span>
-                  <div className="text-center">
-                    <div className="text-sm font-extrabold text-[var(--ink)] leading-tight">{label}</div>
-                    <div className="text-[11px] font-semibold text-[var(--muted)] mt-0.5">{sub}</div>
-                  </div>
+                  <Icon className="w-[18px] h-[18px] shrink-0" />
+                  <span className="text-[13px] font-extrabold leading-tight truncate">{label}</span>
                 </>
               );
-              const cls = `group rounded-2xl border p-4 ${hiddenOnMobile} flex-col items-center justify-center gap-2.5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${card}`;
+              const tileCls = `svc-tile rounded-xl border px-3.5 py-2.5 ${hiddenOnMobile} items-center gap-2.5 shadow-sm ${toneCls}`;
               return anchor ? (
-                <a key={label} href={to} className={cls}>{inner}</a>
+                <a key={label} href={to} className={tileCls}>{inner}</a>
               ) : (
-                <Link key={label} to={to} className={cls}>{inner}</Link>
+                <Link key={label} to={to} className={tileCls}>{inner}</Link>
               );
             })}
           </div>
@@ -429,9 +376,9 @@ export function HomePage() {
                 >
                   <div className="h-36 overflow-hidden relative">
                     <CoverMedia src={assocCoverUrl(a)} alt={a.name} fallbackTitle={a.name} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/15 to-transparent" />
                     <div className="absolute top-2.5 left-2.5 flex gap-1.5">
-                      <StatusPill status={a.status} />
+                      <StatusPill status={a.status} overlay />
                     </div>
                   </div>
                   <div className="p-4 flex-1 flex flex-col gap-1.5">
