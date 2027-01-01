@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Heart, ImagePlus, MessageSquare, Plus, Search, ThumbsDown, ThumbsUp, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { formatDateTime, sortLatest, uploadImageFile } from '../../lib/media';
 import { ImageCarousel } from '../../components/ui/ImageCarousel';
-import { ConfirmDeleteModal, EmptyState, IconBtn, Modal } from '../../components/ui/UiPrimitives';
+import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards } from '../../components/ui/UiPrimitives';
 import type { BlogPostItem } from '../../lib/types';
 
 interface CommentRow {
@@ -21,12 +21,12 @@ interface CommentRow {
 export function BlogPage() {
   const { hasPermission, hasRole } = useAuth();
   const { showToast } = useToast();
-  const isAdmin = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasRole('ASSOCIATION_ADMIN') || hasPermission('CONTENT_MODERATE');
+  const isAdmin = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasRole('ASSOCIATION_ADMIN') || hasPermission('MODERATION_MANAGE');
 
-  const [posts, setPosts] = useState<BlogPostItem[]>([]);
+  const [posts, setPosts] = useState<BlogPostItem[]>(() => sortLatest(readCached<BlogPostItem[]>('/public/blog') || []));
   const [query, setQuery] = useState('');
   const [activeTag, setActiveTag] = useState('ALL');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !readCached('/public/blog'));
 
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -42,7 +42,6 @@ export function BlogPage() {
   const [deletePost, setDeletePost] = useState<BlogPostItem | null>(null);
 
   const loadPosts = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await api.get<BlogPostItem[]>('/public/blog');
       setPosts(sortLatest(Array.isArray(res) ? res : []));
@@ -232,7 +231,7 @@ export function BlogPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading stories...</div>
+        <SkeletonCards count={6} height="h-80" />
       ) : filtered.length === 0 ? (
         <EmptyState title="No matching stories" subtitle="Try another search term or share the first campus memory." />
       ) : (

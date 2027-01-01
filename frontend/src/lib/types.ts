@@ -191,11 +191,14 @@ export interface MemberItem {
 
 export interface AuditLogItem {
   id: string;
+  actorId?: string;
   action: string;
   resourceType: string;
+  resourceId?: string;
   associationId?: string;
   associationName?: string;
   actorName?: string;
+  actorEmail?: string;
   actorRole?: string;
   targetName?: string;
   reason?: string;

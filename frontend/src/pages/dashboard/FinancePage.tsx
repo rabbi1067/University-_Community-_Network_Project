@@ -2,17 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { formatDateTime, sortLatest } from '../../lib/media';
-import { EmptyState, IconBtn, KpiCard, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { EmptyState, IconBtn, KpiCard, Modal, SkeletonTable, StatusPill } from '../../components/ui/UiPrimitives';
 
 interface LedgerEntry {
   id: string;
-  entryType: string;
+  kind?: string;
+  entryType?: string;
   amount: number;
   title?: string;
+  targetTitle?: string;
+  note?: string;
   description?: string;
   donorName?: string;
+  txnId?: string;
   reference?: string;
   status: string;
   associationName?: string;
@@ -22,10 +26,21 @@ interface LedgerEntry {
 export function FinancePage() {
   const { associationId, hasPermission, hasRole } = useAuth();
   const { showToast } = useToast();
-  const canApprove = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasPermission('FINANCE_MANAGE') || hasRole('TREASURER');
+  const canApprove =
+    hasRole('SUPER_ADMIN') ||
+    hasRole('CENTRAL_ADMIN') ||
+    hasPermission('FINANCE_APPROVE') ||
+    hasRole('TREASURER');
 
-  const [entries, setEntries] = useState<LedgerEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const path = associationId && associationId !== 'ALL'
+    ? `/finance/ledger?associationId=${encodeURIComponent(associationId)}`
+    : '/finance/ledger';
+
+  const [entries, setEntries] = useState<LedgerEntry[]>(() => {
+    const cached = readCached<LedgerEntry[]>(path);
+    return Array.isArray(cached) ? sortLatest(cached) : [];
+  });
+  const [loading, setLoading] = useState(entries.length === 0);
   const [modalOpen, setModalOpen] = useState(false);
   const [entryType, setEntryType] = useState<'donations' | 'expenses' | 'sponsorships'>('donations');
   const [amount, setAmount] = useState('1000');
@@ -35,25 +50,33 @@ export function FinancePage() {
   const [rejectReason, setRejectReason] = useState('');
 
   const loadLedger = useCallback(async () => {
-    setLoading(true);
     try {
-      const q = associationId && associationId !== 'ALL' ? `?associationId=${encodeURIComponent(associationId)}` : '';
-      const res = await api.get<LedgerEntry[]>(`/finance/ledger${q}`);
+      const res = await api.get<LedgerEntry[]>(path);
       setEntries(sortLatest(Array.isArray(res) ? res : []));
     } catch {
       setEntries([]);
     } finally {
       setLoading(false);
     }
-  }, [associationId]);
+  }, [path]);
 
-  useEffect(() => { loadLedger(); }, [loadLedger]);
+  useEffect(() => {
+    const cached = readCached<LedgerEntry[]>(path);
+    if (Array.isArray(cached)) {
+      setEntries(sortLatest(cached));
+      setLoading(false);
+    }
+    loadLedger();
+  }, [path, loadLedger]);
+
+  const kindOf = (e: LedgerEntry) => String(e.kind || e.entryType || 'DONATION').toUpperCase();
+  const labelOf = (e: LedgerEntry) => e.note || e.targetTitle || e.title || e.description || e.donorName || 'Ledger Item';
 
   const approvedIn = entries
-    .filter((e) => e.status === 'APPROVED' && e.entryType !== 'EXPENSE')
+    .filter((e) => e.status === 'APPROVED' && kindOf(e) !== 'EXPENSE')
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const approvedOut = entries
-    .filter((e) => e.status === 'APPROVED' && e.entryType === 'EXPENSE')
+    .filter((e) => e.status === 'APPROVED' && kindOf(e) === 'EXPENSE')
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   const pendingCount = entries.filter((e) => e.status === 'PENDING').length;
 
@@ -62,9 +85,10 @@ export function FinancePage() {
     try {
       await api.post(`/finance/${entryType}`, {
         amount: Number(amount) || 0,
-        title: title.trim(),
+        category: entryType === 'expenses' ? 'GENERAL' : undefined,
         description: title.trim(),
         note: title.trim(),
+        targetTitle: title.trim(),
         receiptReference: reference.trim() || `UCN-${Date.now()}`,
         associationId: associationId !== 'ALL' ? associationId : undefined,
       });
@@ -123,7 +147,7 @@ export function FinancePage() {
       </section>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading ledger...</div>
+        <SkeletonTable rows={6} />
       ) : entries.length === 0 ? (
         <EmptyState title="No ledger entries yet" subtitle="Submitted donations, sponsorships, and expenses will appear here." />
       ) : (
@@ -140,29 +164,35 @@ export function FinancePage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--line)]">
-                {entries.map((e) => (
-                  <tr key={e.id} className="hover:bg-[var(--surface-alt)]/40">
-                    <td className="py-3 px-4">
-                      <p className="font-extrabold text-[var(--ink)]">{e.title || e.description || e.donorName || 'Ledger Item'}</p>
-                      <p className="text-xs text-[var(--muted)]">{e.reference || e.associationName || '—'} · {formatDateTime(e.createdAt)}</p>
-                    </td>
-                    <td className="py-3 px-3 text-xs font-extrabold uppercase text-[var(--muted)]">{e.entryType}</td>
-                    <td className={`py-3 px-3 font-extrabold ${e.entryType === 'EXPENSE' ? 'text-[var(--danger)]' : 'text-[var(--primary)]'}`}>
-                      {e.entryType === 'EXPENSE' ? '-' : '+'}৳{Number(e.amount || 0).toLocaleString()}
-                    </td>
-                    <td className="py-3 px-3"><StatusPill status={e.status} /></td>
-                    <td className="py-3 px-4">
-                      <div className="flex justify-end gap-1.5">
-                        {canApprove && e.status === 'PENDING' ? (
-                          <>
-                            <IconBtn title="Approve" variant="primary" onClick={() => approve(e)}><Check className="w-3.5 h-3.5" /></IconBtn>
-                            <IconBtn title="Reject" variant="danger" onClick={() => setRejectTarget(e)}><X className="w-3.5 h-3.5" /></IconBtn>
-                          </>
-                        ) : <span className="text-xs text-[var(--muted)]">—</span>}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {entries.map((e) => {
+                  const kind = kindOf(e);
+                  const isExp = kind === 'EXPENSE';
+                  return (
+                    <tr key={e.id} className="hover:bg-[var(--surface-alt)]/40 transition-colors">
+                      <td className="py-3 px-4">
+                        <p className="font-extrabold text-[var(--ink)]">{labelOf(e)}</p>
+                        <p className="text-xs text-[var(--muted)]">
+                          {[e.reference || e.txnId, e.associationName, formatDateTime(e.createdAt)].filter(Boolean).join(' · ')}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3 text-xs font-extrabold uppercase text-[var(--muted)]">{kind}</td>
+                      <td className={`py-3 px-3 font-extrabold ${isExp ? 'text-[var(--danger)]' : 'text-[var(--primary)]'}`}>
+                        {isExp ? '-' : '+'}৳{Number(e.amount || 0).toLocaleString()}
+                      </td>
+                      <td className="py-3 px-3"><StatusPill status={e.status} /></td>
+                      <td className="py-3 px-4">
+                        <div className="flex justify-end gap-1.5">
+                          {canApprove && e.status === 'PENDING' ? (
+                            <>
+                              <IconBtn title="Approve" variant="primary" onClick={() => approve(e)}><Check className="w-3.5 h-3.5" /></IconBtn>
+                              <IconBtn title="Reject" variant="danger" onClick={() => setRejectTarget(e)}><X className="w-3.5 h-3.5" /></IconBtn>
+                            </>
+                          ) : <span className="text-xs text-[var(--muted)]">—</span>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

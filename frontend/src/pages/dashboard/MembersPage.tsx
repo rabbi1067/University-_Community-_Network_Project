@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { sortLatest } from '../../lib/media';
 import {
   ConfirmDeleteModal,
@@ -21,6 +21,7 @@ import {
   KpiCard,
   Modal,
   PaginationBar,
+  SkeletonTable,
   StatusPill,
 } from '../../components/ui/UiPrimitives';
 import type { MemberItem } from '../../lib/types';
@@ -34,13 +35,23 @@ export function MembersPage() {
   const { associationId } = useAuth();
   const { showToast } = useToast();
 
-  const [members, setMembers] = useState<MemberItem[]>([]);
-  const [roles, setRoles] = useState<DelegatableRole[]>([]);
+  const [members, setMembers] = useState<MemberItem[]>(() => {
+    if (associationId !== 'ALL') {
+      const cached = readCached<any>(`/associations/${encodeURIComponent(associationId)}/members`);
+      const arr = Array.isArray(cached) ? cached : (cached?.items || []);
+      return sortLatest(arr, ['createdAt', 'joinedAt']);
+    }
+    return [];
+  });
+  const [roles, setRoles] = useState<DelegatableRole[]>(() => {
+    const cached = readCached<any[]>('/memberships/delegatable-roles');
+    return Array.isArray(cached) ? cached.map((r: any) => (typeof r === 'string' ? { code: r, label: r.replaceAll('_', ' ') } : r)) : [];
+  });
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !(associationId !== 'ALL' && readCached(`/associations/${encodeURIComponent(associationId)}/members`)));
 
   const [roleTarget, setRoleTarget] = useState<MemberItem | null>(null);
   const [selectedRole, setSelectedRole] = useState('');
@@ -52,7 +63,6 @@ export function MembersPage() {
   const [deleteTarget, setDeleteTarget] = useState<MemberItem | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
     const [aRes, rRes] = await Promise.allSettled([
       associationId !== 'ALL'
         ? api.get<MemberItem[]>(`/associations/${encodeURIComponent(associationId)}/members`)
@@ -205,7 +215,7 @@ export function MembersPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading members...</div>
+        <SkeletonTable rows={8} />
       ) : visible.length === 0 ? (
         <EmptyState title="No members match this filter" />
       ) : (

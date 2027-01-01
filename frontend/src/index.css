@@ -221,8 +221,34 @@
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+/* Silky-smooth zero-jump route transitions */
+@keyframes pageFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.page-enter {
+  animation: pageFade 180ms ease-out;
+}
+
+/* Shimmer skeleton placeholder (prevents height collapse / jumping) */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-alt) 25%, rgba(255,255,255,0.22) 50%, var(--surface-alt) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.35s ease-in-out infinite;
+}
+.dark .skeleton {
+  background: linear-gradient(90deg, var(--surface-alt) 25%, rgba(111,216,180,0.09) 50%, var(--surface-alt) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.35s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
   .glass-card-hover:hover, .svc-tile:hover { transform: none; }
+  .page-enter, .skeleton { animation: none; }
   html { scroll-behavior: auto; }
 }

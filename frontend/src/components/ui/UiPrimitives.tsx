@@ -105,20 +105,28 @@ export function CoverMedia({
   variant?: 'emerald' | 'teal' | 'sky' | 'indigo' | 'amber' | 'rose';
 }) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const resolved = optimizeImageUrl(src);
 
-  useEffect(() => { setFailed(false); }, [resolved]);
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(false);
+  }, [resolved]);
 
   if (resolved && !failed) {
     return (
-      <img
-        src={resolved}
-        alt={alt}
-        loading="lazy"
-        decoding="async"
-        onError={() => setFailed(true)}
-        className={className}
-      />
+      <div className="relative w-full h-full overflow-hidden">
+        {!loaded && <div className="absolute inset-0 skeleton" aria-hidden="true" />}
+        <img
+          src={resolved}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+          className={`${className} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+        />
+      </div>
     );
   }
 
@@ -367,5 +375,33 @@ export function IconBtn({
     >
       {children}
     </button>
+  );
+}
+
+export function SkeletonCards({ count = 6, height = 'h-56' }: { count?: number; height?: string }) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className={`glass-card rounded-2xl overflow-hidden ${height} flex flex-col`}>
+          <div className="h-32 skeleton shrink-0" />
+          <div className="p-4 space-y-2.5 flex-1">
+            <div className="h-3 w-20 rounded-full skeleton" />
+            <div className="h-4 w-3/4 rounded-full skeleton" />
+            <div className="h-3 w-1/2 rounded-full skeleton" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SkeletonTable({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="glass-card rounded-2xl overflow-hidden p-4 space-y-3" aria-busy="true">
+      <div className="h-8 w-full rounded-xl skeleton" />
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="h-12 w-full rounded-xl skeleton" />
+      ))}
+    </div>
   );
 }

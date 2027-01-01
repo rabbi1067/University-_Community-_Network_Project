@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { initials } from '../../lib/media';
-import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 
 interface AlumniRow {
   id?: string;
@@ -22,7 +22,7 @@ interface AlumniRow {
 export function AlumniPage() {
   const { hasRole, hasPermission } = useAuth();
   const { showToast } = useToast();
-  const isAdmin = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasPermission('VERIFICATION_MANAGE');
+  const isAdmin = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasPermission('VERIFICATION_DECIDE');
 
   const [alumni, setAlumni] = useState<AlumniRow[]>([]);
   const [pending, setPending] = useState<AlumniRow[]>([]);
@@ -129,7 +129,7 @@ export function AlumniPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading alumni directory...</div>
+        <SkeletonCards count={6} height="h-44" />
       ) : filtered.length === 0 ? (
         <EmptyState title="No verified alumni found" subtitle="Verified graduates will show up here for networking & mentorship." />
       ) : (

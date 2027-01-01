@@ -30,6 +30,7 @@ class AuthControllerTest {
     @Mock PasswordEncoder passwordEncoder;
     @Mock JdbcScopeAuthorization scopeAuth;
     @Mock JdbcClient jdbc;
+    @Mock edu.ucn.platform.audit.AuditLogger auditLogger;
 
     @InjectMocks AuthController authController;
 

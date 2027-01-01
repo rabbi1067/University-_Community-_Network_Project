@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { formatDateTime, sortLatest } from '../../lib/media';
-import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 import type { NoticeItem } from '../../lib/types';
 
 export function NoticesPage() {
@@ -98,7 +98,7 @@ export function NoticesPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading notices...</div>
+        <SkeletonCards count={3} height="h-40" />
       ) : list.length === 0 ? (
         <EmptyState title="No notices published" subtitle="Announcements will appear here sorted from newest to oldest." />
       ) : (

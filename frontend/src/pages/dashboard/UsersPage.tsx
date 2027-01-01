@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { sortLatest } from '../../lib/media';
 import {
   ConfirmDeleteModal,
@@ -19,6 +19,7 @@ import {
   KpiCard,
   Modal,
   PaginationBar,
+  SkeletonTable,
   StatusPill,
 } from '../../components/ui/UiPrimitives';
 import type { AdminUserItem } from '../../lib/types';
@@ -39,12 +40,16 @@ export function UsersPage() {
   const { showToast } = useToast();
   const isSuper = hasRole('SUPER_ADMIN');
 
-  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [users, setUsers] = useState<AdminUserItem[]>(() => {
+    const cached = readCached<{ items?: AdminUserItem[] } | AdminUserItem[]>('/admin/users?page=0&size=100');
+    if (!cached) return [];
+    return sortLatest(Array.isArray(cached) ? cached : (cached?.items || []), ['createdAt']);
+  });
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !readCached('/admin/users?page=0&size=100'));
 
   const [editTarget, setEditTarget] = useState<AdminUserItem | null>(null);
   const [editName, setEditName] = useState('');
@@ -61,7 +66,6 @@ export function UsersPage() {
   const [deleteTarget, setDeleteTarget] = useState<AdminUserItem | null>(null);
 
   const loadUsers = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await api.get<{ items?: AdminUserItem[] } | AdminUserItem[]>('/admin/users?page=0&size=100');
       const arr = Array.isArray(res) ? res : (res?.items || []);
@@ -186,7 +190,7 @@ export function UsersPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading users...</div>
+        <SkeletonTable rows={8} />
       ) : visible.length === 0 ? (
         <EmptyState title="No users found" />
       ) : (

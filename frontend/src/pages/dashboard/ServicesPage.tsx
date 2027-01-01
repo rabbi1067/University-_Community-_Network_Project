@@ -4,14 +4,14 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { sortLatest } from '../../lib/media';
-import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 
 type Tab = 'career' | 'mentors' | 'research' | 'lost' | 'housing';
 
 export function ServicesPage() {
   const { hasRole, hasPermission } = useAuth();
   const { showToast } = useToast();
-  const canModerate = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasPermission('CONTENT_MODERATE');
+  const canModerate = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasPermission('OPPORTUNITY_MODERATE') || hasPermission('MODERATION_MANAGE');
 
   const [tab, setTab] = useState<Tab>('career');
   const [query, setQuery] = useState('');
@@ -148,7 +148,7 @@ export function ServicesPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading {tab}...</div>
+        <SkeletonCards count={6} height="h-44" />
       ) : currentList.length === 0 ? (
         <EmptyState title="No listings found" subtitle="Add a new listing or clear your search filter." />
       ) : (

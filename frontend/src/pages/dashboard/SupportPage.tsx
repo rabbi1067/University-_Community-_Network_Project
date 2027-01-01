@@ -5,7 +5,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { BLOOD_GROUPS } from '../../lib/config';
 import { formatDateTime, sortLatest } from '../../lib/media';
-import { EmptyState, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { EmptyState, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 import type { BloodCallItem } from '../../lib/types';
 
 interface HelpReq {
@@ -202,7 +202,7 @@ export function SupportPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading...</div>
+        <SkeletonCards count={6} height="h-48" />
       ) : tab === 'blood' ? (
         <div className="space-y-4">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">

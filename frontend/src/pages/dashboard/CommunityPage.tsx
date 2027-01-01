@@ -3,7 +3,7 @@ import { Flag, Heart, MessageSquare, Plus } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { formatDateTime, initials, sortLatest } from '../../lib/media';
-import { EmptyState, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { EmptyState, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 
 interface FeedPost {
   id: string;
@@ -128,7 +128,7 @@ export function CommunityPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading feed...</div>
+        <SkeletonCards count={3} height="h-40" />
       ) : posts.length === 0 ? (
         <EmptyState title="No community posts yet" subtitle="Start the conversation with your division peers." />
       ) : (

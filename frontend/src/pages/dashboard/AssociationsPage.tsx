@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, ImagePlus, Plus, Trash2, Users } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { DIVISION_DISTRICTS } from '../../lib/demo-data.js';
 import { assocCoverUrl, sortAssociations, uploadImageFile } from '../../lib/media';
-import { ConfirmDeleteModal, CoverMedia, EmptyState, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { ConfirmDeleteModal, CoverMedia, EmptyState, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 import type { Association } from '../../lib/types';
 
 interface CommitteeRow {
@@ -33,12 +33,17 @@ export function AssociationsPage() {
   const { showToast } = useToast();
   const isGlobal = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN');
 
-  const [associations, setAssociations] = useState<Association[]>([]);
-  const [selected, setSelected] = useState<Association | null>(null);
+  const [associations, setAssociations] = useState<Association[]>(() =>
+    sortAssociations(readCached<Association[]>('/public/associations') || [])
+  );
+  const [selected, setSelected] = useState<Association | null>(() => {
+    const cached = sortAssociations(readCached<Association[]>('/public/associations') || []);
+    return cached.find((a) => a.id === me?.primaryAssociationId) || cached[0] || null;
+  });
   const [tab, setTab] = useState<TabKey>('overview');
   const [committee, setCommittee] = useState<CommitteeRow[]>([]);
   const [groups, setGroups] = useState<GroupLinkRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !readCached('/public/associations'));
   const [uploadingCover, setUploadingCover] = useState(false);
 
   // Add group modal
@@ -58,7 +63,6 @@ export function AssociationsPage() {
   };
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
     try {
       const list = await api.get<Association[]>('/public/associations');
       const arr = sortAssociations(Array.isArray(list) ? list : []);
@@ -159,11 +163,12 @@ export function AssociationsPage() {
         </div>
       </div>
 
-      {/* Division selector strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
-        {loading ? (
-          <div className="col-span-full text-sm text-[var(--muted)] py-4">Loading divisions...</div>
-        ) : associations.map((a) => {
+      {/* Division selector strip (fixed-height cards prevent layout jumping) */}
+      {loading ? (
+        <SkeletonCards count={6} height="h-28" />
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
+          {associations.map((a) => {
           const active = selected?.id === a.id;
           return (
             <button
@@ -184,7 +189,8 @@ export function AssociationsPage() {
             </button>
           );
         })}
-      </div>
+        </div>
+      )}
 
       {selected ? (
         <div className="space-y-4">

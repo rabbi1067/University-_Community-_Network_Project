@@ -1,5 +1,6 @@
 package edu.ucn.identity;
 
+import edu.ucn.platform.audit.AuditLogger;
 import edu.ucn.platform.error.ApiException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -57,6 +58,7 @@ public class AuthController {
     private final PasswordEncoder passwordEncoder;
     private final JdbcScopeAuthorization scopeAuth;
     private final JdbcClient jdbc;
+    private final AuditLogger auditLogger;
     private final String googleClientId;
 
     public AuthController(
@@ -65,6 +67,7 @@ public class AuthController {
             PasswordEncoder passwordEncoder,
             JdbcScopeAuthorization scopeAuth,
             JdbcClient jdbc,
+            AuditLogger auditLogger,
             @Value("${ucn.oauth.google-client-id:}") String googleClientId
     ) {
         this.userRepository = userRepository;
@@ -72,6 +75,7 @@ public class AuthController {
         this.passwordEncoder = passwordEncoder;
         this.scopeAuth = scopeAuth;
         this.jdbc = jdbc;
+        this.auditLogger = auditLogger;
         this.googleClientId = googleClientId != null ? googleClientId.trim() : "";
     }
 
@@ -176,6 +180,9 @@ public class AuthController {
                 ? "Account created! Join request sent exclusively to " + routedAssocName + " Admin for verification."
                 : "Registration submitted. An administrator must approve your account before member access.";
 
+        auditLogger.log(user.getId(), DEFAULT_SEU_ID, routedAssocId, "USER_REGISTERED", "USER", user.getId(),
+                routedAssocName != null ? "Registered and routed to " + routedAssocName : "Student registration submitted");
+
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "userId", user.getId(),
                 "email", user.getNormalizedEmail(),
@@ -245,6 +252,10 @@ public class AuthController {
         String verificationStatus = profileRepository.findByUserId(user.getId())
                 .map(StudentProfile::getVerificationStatus)
                 .orElse("UNDER_REVIEW");
+
+        String primaryRole = roles.stream().findFirst().orElse("STUDENT");
+        auditLogger.log(user.getId(), DEFAULT_SEU_ID, null, "LOGIN_SUCCESS", "AUTH", user.getId(),
+                "Signed in with role " + primaryRole);
 
         return Map.of(
                 "userId", user.getId(),
@@ -350,6 +361,9 @@ public class AuthController {
         String verificationStatus = profileRepository.findByUserId(user.getId())
                 .map(StudentProfile::getVerificationStatus)
                 .orElse("UNDER_REVIEW");
+
+        auditLogger.log(user.getId(), DEFAULT_SEU_ID, null, "LOGIN_GOOGLE_SUCCESS", "AUTH", user.getId(),
+                "Signed in via Google OAuth");
 
         return Map.of(
                 "userId", user.getId(),

@@ -2,26 +2,25 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Bell, BookOpen, CalendarDays, HeartPulse, ShieldCheck, Users } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { formatDateTime, sortLatest } from '../../lib/media';
 import { EmptyState, KpiCard, StatusPill } from '../../components/ui/UiPrimitives';
 import type { Association, BloodCallItem, EventItem, NoticeItem } from '../../lib/types';
 
 export function OverviewPage() {
   const { me, associationId, hasPermission, hasRole } = useAuth();
-  const [associations, setAssociations] = useState<Association[]>([]);
-  const [events, setEvents] = useState<EventItem[]>([]);
-  const [bloodCalls, setBloodCalls] = useState<BloodCallItem[]>([]);
-  const [notices, setNotices] = useState<NoticeItem[]>([]);
-  const [bloodStats, setBloodStats] = useState<{ donations?: number; responses?: number; eligibility?: string } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const scopeParam = associationId && associationId !== 'ALL' ? `?associationId=${encodeURIComponent(associationId)}` : '';
+  const [associations, setAssociations] = useState<Association[]>(() => readCached<Association[]>('/public/associations') || []);
+  const [events, setEvents] = useState<EventItem[]>(() => sortLatest(readCached<EventItem[]>(`/public/events${scopeParam}`) || []));
+  const [bloodCalls, setBloodCalls] = useState<BloodCallItem[]>(() => sortLatest(readCached<BloodCallItem[]>('/blood-requests/active') || []));
+  const [notices, setNotices] = useState<NoticeItem[]>(() => sortLatest(readCached<NoticeItem[]>(`/notices${scopeParam}`) || []));
+  const [bloodStats, setBloodStats] = useState<{ donations?: number; responses?: number; eligibility?: string } | null>(() => readCached('/me/blood-stats'));
+  const [loading, setLoading] = useState(() => !readCached('/public/associations'));
 
   const isGlobal = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN');
   const primaryRole = (me?.roles?.[0] || 'STUDENT').replaceAll('_', ' ');
 
   useEffect(() => {
-    setLoading(true);
-    const scopeParam = associationId && associationId !== 'ALL' ? `?associationId=${encodeURIComponent(associationId)}` : '';
     Promise.allSettled([
       api.get<Association[]>('/public/associations'),
       api.get<EventItem[]>(`/public/events${scopeParam}`),
@@ -36,7 +35,7 @@ export function OverviewPage() {
       if (bs.status === 'fulfilled') setBloodStats(bs.value || null);
       setLoading(false);
     });
-  }, [associationId]);
+  }, [scopeParam]);
 
   const activeAssocs = associations.filter((a) => a.status === 'ACTIVE').length;
   const quickActions = [
@@ -44,7 +43,7 @@ export function OverviewPage() {
     { to: '/dashboard/support', label: 'Blood & Support', desc: 'Urgent donor calls & help', icon: HeartPulse },
     { to: '/dashboard/blog', label: 'Memories & Blog', desc: 'Multi-photo campus stories', icon: BookOpen },
     { to: '/dashboard/notices', label: 'Official Notices', desc: 'Scoped updates & alerts', icon: Bell },
-    ...(isGlobal || hasPermission('MEMBERSHIP_MANAGE')
+    ...(isGlobal || hasPermission('MEMBERS_READ') || hasPermission('MEMBERS_DECIDE')
       ? [{ to: '/dashboard/members', label: 'Manage Members', desc: 'Approve & delegate roles', icon: Users }]
       : []),
     ...(isGlobal || hasPermission('USER_MANAGE')

@@ -3,6 +3,21 @@ import { isDemoActive, handleDemoRequest } from './demo-data.js';
 
 let cachedCsrf: string | null = null;
 
+// In-memory Stale-While-Revalidate cache for instant 0ms sidebar tab transitions
+const API_GET_CACHE = new Map<string, { ts: number; data: unknown }>();
+const API_GET_CACHE_TTL_MS = 120_000;
+
+export function readCached<T = any>(path: string): T | null {
+  if (isDemoActive()) return null;
+  const hit = API_GET_CACHE.get(path);
+  if (!hit || Date.now() - hit.ts > API_GET_CACHE_TTL_MS) return null;
+  return hit.data as T;
+}
+
+export function clearApiCache() {
+  API_GET_CACHE.clear();
+}
+
 const CSRF_EXEMPT_PATHS = new Set([
   '/auth/login',
   '/auth/register',
@@ -127,8 +142,14 @@ export async function request<T = any>(path: string, options: RequestOptions = {
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
 
-    if (cleanPath === '/auth/logout') cachedCsrf = null;
-    if (res.status === 204) return null as T;
+    if (cleanPath === '/auth/logout' || cleanPath === '/auth/login' || cleanPath === '/auth/google') {
+      cachedCsrf = null;
+      clearApiCache();
+    }
+    if (res.status === 204) {
+      if (isMutation) clearApiCache();
+      return null as T;
+    }
 
     const text = await res.text();
     let payload: any = null;
@@ -143,6 +164,12 @@ export async function request<T = any>(path: string, options: RequestOptions = {
       const fallback = friendlyHttpMessage(res.status);
       const safeDetail = payload?.detail || payload?.message || fallback;
       throw new ApiError(res.status, payload?.code || 'HTTP_ERROR', safeDetail, payload?.fieldErrors || [], reqId);
+    }
+
+    if (method === 'GET') {
+      API_GET_CACHE.set(path, { ts: Date.now(), data: payload });
+    } else if (isMutation) {
+      clearApiCache();
     }
     return payload as T;
   } catch (err) {

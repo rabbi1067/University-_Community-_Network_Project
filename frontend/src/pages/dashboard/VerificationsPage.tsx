@@ -3,7 +3,7 @@ import { Check, X } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { formatDateTime, sortLatest } from '../../lib/media';
-import { EmptyState, IconBtn, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { EmptyState, IconBtn, Modal, SkeletonTable, StatusPill } from '../../components/ui/UiPrimitives';
 
 interface VerificationRow {
   id: string;
@@ -73,7 +73,7 @@ export function VerificationsPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading verification queue...</div>
+        <SkeletonTable rows={5} />
       ) : items.length === 0 ? (
         <EmptyState title="Queue is clear" subtitle="All student verification requests have been processed." />
       ) : (

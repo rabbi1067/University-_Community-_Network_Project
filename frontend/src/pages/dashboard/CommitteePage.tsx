@@ -4,7 +4,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { initials } from '../../lib/media';
-import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 import type { Association } from '../../lib/types';
 
 interface CommitteeMember {
@@ -153,7 +153,7 @@ export function CommitteePage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading committee...</div>
+        <SkeletonCards count={6} height="h-44" />
       ) : members.length === 0 ? (
         <EmptyState title="No committee members yet" subtitle="Start by adding the President, Vice President, General Secretary, and Treasurer." />
       ) : (

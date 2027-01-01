@@ -32,7 +32,7 @@ import { StatusPill } from '../ui/UiPrimitives';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { BLOOD_GROUPS } from '../../lib/config';
 import { DIVISION_DISTRICTS, isDemoActive } from '../../lib/demo-data.js';
 import { initials, normalizeBdPhone } from '../../lib/media';
@@ -53,7 +53,7 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [associations, setAssociations] = useState<Association[]>([]);
+  const [associations, setAssociations] = useState<Association[]>(() => readCached<Association[]>('/public/associations') || []);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [gateBusy, setGateBusy] = useState(false);
@@ -104,11 +104,11 @@ export function DashboardLayout() {
 
   const isGlobal = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN');
   const canManageUsers = isGlobal || hasPermission('USER_MANAGE');
-  const canVerify = isGlobal || hasPermission('VERIFICATION_MANAGE');
-  const canMembers = isGlobal || hasPermission('MEMBERSHIP_MANAGE') || hasRole('ASSOCIATION_ADMIN');
+  const canVerify = isGlobal || hasPermission('VERIFICATION_DECIDE');
+  const canMembers = isGlobal || hasPermission('MEMBERS_READ') || hasPermission('MEMBERS_DECIDE') || hasRole('ASSOCIATION_ADMIN');
   const canCommittee = isGlobal || hasPermission('COMMITTEE_MANAGE') || hasRole('ASSOCIATION_ADMIN');
-  const canFinance = isGlobal || hasPermission('FINANCE_MANAGE') || hasPermission('FINANCE_VIEW') || hasRole('TREASURER');
-  const canAudit = isGlobal || hasPermission('AUDIT_VIEW');
+  const canFinance = isGlobal || hasPermission('FINANCE_MANAGE') || hasPermission('FINANCE_APPROVE') || hasRole('TREASURER');
+  const canAudit = isGlobal || hasPermission('AUDIT_READ');
 
   const navGroups: Array<{ title: string; items: NavItem[] }> = useMemo(() => [
     {
@@ -420,8 +420,10 @@ export function DashboardLayout() {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto">
-          <Outlet />
+        <main className="flex-1 p-4 sm:p-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-h-[calc(100vh-4rem)]">
+          <div key={location.pathname} className="page-enter">
+            <Outlet />
+          </div>
         </main>
       </div>
 

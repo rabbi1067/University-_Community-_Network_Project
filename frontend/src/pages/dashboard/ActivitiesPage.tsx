@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { CalendarDays, HandHeart, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { formatDateTime, sortLatest, uploadImageFile } from '../../lib/media';
-import { ConfirmDeleteModal, CoverMedia, EmptyState, IconBtn, Modal, StatusPill } from '../../components/ui/UiPrimitives';
+import { ConfirmDeleteModal, CoverMedia, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 import type { CampaignItem, EventItem } from '../../lib/types';
 
 export function ActivitiesPage() {
@@ -14,9 +14,10 @@ export function ActivitiesPage() {
   const canManage = isGlobal || hasPermission('EVENT_MANAGE') || hasPermission('CAMPAIGN_MANAGE') || hasRole('ASSOCIATION_ADMIN');
 
   const [tab, setTab] = useState<'events' | 'campaigns'>('events');
-  const [events, setEvents] = useState<EventItem[]>([]);
-  const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const scope = associationId && associationId !== 'ALL' ? `?associationId=${encodeURIComponent(associationId)}` : '';
+  const [events, setEvents] = useState<EventItem[]>(() => sortLatest(readCached<EventItem[]>(`/public/events${scope}`) || []));
+  const [campaigns, setCampaigns] = useState<CampaignItem[]>(() => sortLatest(readCached<CampaignItem[]>(`/public/campaigns${scope}`) || []));
+  const [loading, setLoading] = useState(() => !readCached(`/public/events${scope}`));
 
   const [evModal, setEvModal] = useState(false);
   const [evTitle, setEvTitle] = useState('');
@@ -39,8 +40,6 @@ export function ActivitiesPage() {
   const [deleteTarget, setDeleteTarget] = useState<{ kind: 'event' | 'campaign'; id: string; title: string } | null>(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
-    const scope = associationId && associationId !== 'ALL' ? `?associationId=${encodeURIComponent(associationId)}` : '';
     const [e, c] = await Promise.allSettled([
       api.get<EventItem[]>(`/public/events${scope}`),
       api.get<CampaignItem[]>(`/public/campaigns${scope}`),
@@ -48,7 +47,7 @@ export function ActivitiesPage() {
     if (e.status === 'fulfilled') setEvents(sortLatest(Array.isArray(e.value) ? e.value : []));
     if (c.status === 'fulfilled') setCampaigns(sortLatest(Array.isArray(c.value) ? c.value : []));
     setLoading(false);
-  }, [associationId]);
+  }, [scope]);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -169,7 +168,7 @@ export function ActivitiesPage() {
       </div>
 
       {loading ? (
-        <div className="text-sm text-[var(--muted)]">Loading {tab}...</div>
+        <SkeletonCards count={6} height="h-72" />
       ) : tab === 'events' ? (
         events.length === 0 ? (
           <EmptyState title="No events available" subtitle="Upcoming association events will appear here." />
