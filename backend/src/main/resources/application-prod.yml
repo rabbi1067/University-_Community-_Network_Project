@@ -6,7 +6,7 @@ spring:
     username: ${DATABASE_USERNAME}
     password: ${DATABASE_PASSWORD}
     hikari:
-      maximum-pool-size: ${DB_POOL_MAX:6}
+      maximum-pool-size: ${DB_POOL_MAX:5}
       minimum-idle: 1
       connection-timeout: 15000
       idle-timeout: 300000
@@ -20,6 +20,8 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         boot:
           allow_jdbc_metadata_access: false
+        query:
+          plan_cache_max_size: 32
         jdbc:
           time_zone: UTC
 
@@ -44,6 +46,10 @@ server:
   address: 0.0.0.0
   port: ${PORT:8080}
   forward-headers-strategy: framework
+  tomcat:
+    threads:
+      max: 16
+      min-spare: 2
   servlet:
     session:
       cookie:

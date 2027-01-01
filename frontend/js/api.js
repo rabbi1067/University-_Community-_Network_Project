@@ -15,18 +15,29 @@ function readCookie(name) {
   return null;
 }
 
-async function ensureCsrfToken() {
+const CSRF_EXEMPT_PATHS = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/google',
+  '/auth/password/forgot',
+  '/auth/password/reset',
+  '/auth/email/resend',
+  '/auth/email/verify',
+]);
+
+async function ensureCsrfToken(signal) {
   const fromCookie = readCookie('XSRF-TOKEN');
   if (fromCookie) return fromCookie;
   if (cachedCsrf) return cachedCsrf;
   try {
-    const res = await fetch(`${API_BASE}/auth/csrf`, { credentials: 'include' });
+    const res = await fetch(`${API_BASE}/auth/csrf`, { credentials: 'include', signal });
     if (res.ok) {
       const data = await res.json();
       cachedCsrf = data.token || null;
       return cachedCsrf;
     }
-  } catch {
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
     // Backend may be offline in static preview
   }
   return null;
@@ -59,9 +70,18 @@ export async function request(path, options = {}) {
   if (options.body !== undefined && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  if (isMutation) {
-    const token = await ensureCsrfToken();
-    if (token) headers.set('X-XSRF-TOKEN', token);
+  const cleanPath = path.split('?')[0];
+  const needsCsrf = isMutation && !CSRF_EXEMPT_PATHS.has(cleanPath);
+  if (needsCsrf) {
+    try {
+      const token = await ensureCsrfToken(controller.signal);
+      if (token) headers.set('X-XSRF-TOKEN', token);
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        clearTimeout(timer);
+        throw new ApiError(0, 'TIMEOUT', 'Request timed out or cancelled.');
+      }
+    }
   }
 
   try {
