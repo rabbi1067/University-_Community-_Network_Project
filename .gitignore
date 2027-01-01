@@ -39,6 +39,11 @@ Thumbs.db
 .vscode/
 .playwright-mcp/
 node_modules/
+dist/
+frontend/dist/
+frontend-react/dist/
+frontend/node_modules/
+frontend-react/node_modules/
 
 # Demo thumbnail images excluded from GitHub push
 # (Upload live images via Cloudinary / DB URLs; default SVG thumbnails render automatically when absent)
@@ -46,6 +51,12 @@ frontend/assets/*.jpg
 frontend/assets/*.jpeg
 frontend/assets/*.png
 frontend/assets/*.webp
+frontend/public/assets/*.jpg
+frontend/public/assets/*.jpeg
+frontend/public/assets/*.png
+frontend/public/assets/*.webp
 # Static UI brand artwork for Login hero & 8 official division landmarks (not demo user data)
 !frontend/assets/ucn-campus-login.jpg
 !frontend/assets/ucn-assoc-*.jpg
+!frontend/public/assets/ucn-campus-login.jpg
+!frontend/public/assets/ucn-assoc-*.jpg

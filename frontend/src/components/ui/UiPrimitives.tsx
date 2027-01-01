@@ -1,0 +1,337 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { optimizeImageUrl } from '../../lib/media';
+
+export function StatusPill({ status, label }: { status?: string; label?: string }) {
+  const s = String(status || '').toUpperCase();
+  let cls = 'bg-[var(--info-soft)] text-[var(--info)]';
+  if (['ACTIVE', 'APPROVED', 'VERIFIED', 'PUBLISHED', 'OPEN', 'RESOLVED', 'CONFIRMED', 'COMPLETED'].includes(s)) {
+    cls = 'bg-[var(--primary-soft)] text-[var(--primary)]';
+  } else if (['PENDING', 'UNDER_REVIEW', 'REVIEW', 'ONBOARDING', 'SUBMITTED', 'WAITLISTED', 'CLAIM_PENDING', 'URGENT'].includes(s)) {
+    cls = 'bg-[var(--warn-soft)] text-[var(--warn)]';
+  } else if (['REJECTED', 'SUSPENDED', 'BLOCKED', 'CANCELLED', 'CLOSED', 'REMOVED', 'ARCHIVED', 'DEACTIVATED', 'EXPIRED'].includes(s)) {
+    cls = 'bg-[var(--danger-soft)] text-[var(--danger)]';
+  }
+  return (
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide uppercase whitespace-nowrap ${cls}`}>
+      {label || s.replaceAll('_', ' ') || 'INFO'}
+    </span>
+  );
+}
+
+export function EmptyState({
+  title,
+  subtitle = 'New updates will appear here once published from the database.',
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="glass-card rounded-2xl p-8 text-center flex flex-col items-center justify-center gap-2 col-span-full">
+      <p className="text-base font-extrabold text-[var(--ink)]">{title}</p>
+      <p className="text-sm text-[var(--muted)] max-w-md">{subtitle}</p>
+      {action ? <div className="mt-2">{action}</div> : null}
+    </div>
+  );
+}
+
+export function KpiCard({
+  value,
+  label,
+  accent = 'from-emerald-500 to-teal-500',
+}: {
+  value: string | number;
+  label: string;
+  accent?: string;
+}) {
+  return (
+    <div className="glass-card glass-card-hover rounded-2xl overflow-hidden">
+      <div className={`h-1 w-full bg-gradient-to-r ${accent}`} />
+      <div className="p-4">
+        <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{label}</p>
+        <p className="font-display text-3xl font-bold mt-1 text-[var(--ink)]">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+export function CoverMedia({
+  src,
+  alt,
+  className = 'w-full h-full object-cover',
+  fallbackTitle,
+  variant = 'emerald',
+}: {
+  src?: string | null;
+  alt: string;
+  className?: string;
+  fallbackTitle?: string;
+  variant?: 'emerald' | 'teal' | 'sky' | 'indigo' | 'amber' | 'rose';
+}) {
+  const [failed, setFailed] = useState(false);
+  const resolved = optimizeImageUrl(src);
+
+  useEffect(() => { setFailed(false); }, [resolved]);
+
+  if (resolved && !failed) {
+    return (
+      <img
+        src={resolved}
+        alt={alt}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={className}
+      />
+    );
+  }
+
+  const grads: Record<string, string> = {
+    emerald: 'from-emerald-900 via-teal-800 to-emerald-700',
+    teal: 'from-teal-900 via-cyan-800 to-emerald-700',
+    sky: 'from-slate-900 via-sky-900 to-teal-800',
+    indigo: 'from-slate-900 via-indigo-900 to-teal-900',
+    amber: 'from-stone-900 via-amber-900 to-emerald-900',
+    rose: 'from-slate-900 via-rose-900 to-amber-900',
+  };
+
+  return (
+    <div className={`relative w-full h-full bg-gradient-to-br ${grads[variant]} flex items-end p-4 overflow-hidden`}>
+      <div className="absolute -top-8 -right-8 w-28 h-28 rounded-full bg-emerald-300/15 blur-xl" />
+      <div className="absolute -bottom-6 -left-6 w-24 h-24 rounded-full bg-teal-300/15 blur-lg" />
+      <span className="relative text-xs font-extrabold uppercase tracking-wider text-emerald-100/85 line-clamp-2">
+        {fallbackTitle || alt}
+      </span>
+    </div>
+  );
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  maxWidth = 'max-w-lg',
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  children: ReactNode;
+  maxWidth?: string;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+    >
+      <div
+        className={`animate-modal glass-card bg-[var(--surface-solid)] w-full ${maxWidth} rounded-2xl p-6 max-h-[90vh] overflow-y-auto`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {title ? (
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <h3 className="text-lg font-extrabold text-[var(--ink)]">{title}</h3>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-alt)] transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        ) : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function ConfirmDeleteModal({
+  open,
+  title,
+  description,
+  requireReason = false,
+  confirmLabel = 'Confirm Delete',
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  title: string;
+  description: string;
+  requireReason?: boolean;
+  confirmLabel?: string;
+  onClose: () => void;
+  onConfirm: (reason: string) => Promise<void>;
+}) {
+  const [word, setWord] = useState('');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const canSubmit = word.trim().toUpperCase() === 'DELETE' && (!requireReason || reason.trim().length > 0);
+
+  useEffect(() => {
+    if (!open) { setWord(''); setReason(''); setBusy(false); }
+  }, [open]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit || busy) return;
+    setBusy(true);
+    try {
+      await onConfirm(reason.trim());
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title={title}>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <p className="text-sm text-[var(--muted)]">{description}</p>
+        {requireReason && (
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-[var(--muted)] mb-1.5">
+              Audit Reason
+            </label>
+            <textarea
+              required
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Explain why this record is being deleted..."
+              className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-red-500/40"
+            />
+          </div>
+        )}
+        <div>
+          <label className="block text-xs font-bold text-[var(--muted)] mb-1.5">
+            Type <span className="text-red-500 font-extrabold">DELETE</span> to unlock confirmation
+          </label>
+          <input
+            type="text"
+            autoComplete="off"
+            value={word}
+            onChange={(e) => setWord(e.target.value)}
+            placeholder="DELETE"
+            className="w-full rounded-xl px-3.5 py-2.5 text-sm font-extrabold tracking-wider bg-[var(--bg)] border border-red-500/50 text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-red-500/40"
+          />
+        </div>
+        <div className="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl text-sm font-bold border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--surface-alt)] transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!canSubmit || busy}
+            className="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-red-600 to-rose-700 disabled:opacity-40 disabled:cursor-not-allowed hover:brightness-110 transition"
+          >
+            {busy ? 'Deleting...' : confirmLabel}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export function PaginationBar({
+  total,
+  page,
+  pageSize,
+  onPage,
+  onSize,
+  sizes = [10, 20, 50],
+}: {
+  total: number;
+  page: number;
+  pageSize: number;
+  onPage: (next: number) => void;
+  onSize: (size: number) => void;
+  sizes?: number[];
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(Math.max(0, page), totalPages - 1);
+  const from = total === 0 ? 0 : safePage * pageSize + 1;
+  const to = Math.min(total, (safePage + 1) * pageSize);
+
+  return (
+    <div className="glass-card rounded-xl px-4 py-2.5 mt-3 flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[var(--muted)]">
+      <div className="flex items-center gap-3">
+        <span>Showing <strong className="text-[var(--ink)]">{from}–{to}</strong> of <strong className="text-[var(--ink)]">{total}</strong></span>
+        <select
+          value={pageSize}
+          onChange={(e) => onSize(Number(e.target.value))}
+          aria-label="Rows per page"
+          className="rounded-lg px-2 py-1 bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] font-bold"
+        >
+          {sizes.map((s) => <option key={s} value={s}>{s} / page</option>)}
+        </select>
+      </div>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={safePage <= 0}
+          onClick={() => onPage(safePage - 1)}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--line)] text-[var(--ink)] disabled:opacity-40 hover:bg-[var(--surface-alt)] transition"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" /> Prev
+        </button>
+        <span className="font-extrabold text-[var(--ink)] px-1">{safePage + 1} / {totalPages}</span>
+        <button
+          type="button"
+          disabled={safePage >= totalPages - 1}
+          onClick={() => onPage(safePage + 1)}
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--line)] text-[var(--ink)] disabled:opacity-40 hover:bg-[var(--surface-alt)] transition"
+        >
+          Next <ChevronRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function IconBtn({
+  title,
+  onClick,
+  variant = 'default',
+  children,
+}: {
+  title: string;
+  onClick: () => void;
+  variant?: 'default' | 'primary' | 'warn' | 'danger';
+  children: ReactNode;
+}) {
+  const styles = {
+    default: 'border-[var(--line)] text-[var(--ink)] hover:border-[var(--primary)] hover:text-[var(--primary)] hover:bg-[var(--primary-soft)]',
+    primary: 'border-transparent bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-emerald-600 hover:text-white',
+    warn: 'border-transparent bg-[var(--warn-soft)] text-[var(--warn)] hover:brightness-110',
+    danger: 'border-transparent bg-[var(--danger-soft)] text-[var(--danger)] hover:bg-red-600 hover:text-white',
+  };
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+      className={`w-8 h-8 rounded-lg border inline-grid place-items-center shrink-0 transition-all duration-150 hover:-translate-y-0.5 ${styles[variant]}`}
+    >
+      {children}
+    </button>
+  );
+}
