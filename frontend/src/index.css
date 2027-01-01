@@ -8,94 +8,56 @@
 
 :root {
   color-scheme: light;
-  --bg: #e9f0ec;
-  --surface: rgba(255, 255, 255, 0.90);
-  --surface-solid: #ffffff;
-  --surface-alt: #dde7e1;
-  --ink: #132823;
-  --muted: #4b615b;
-  --line: rgba(19, 40, 35, 0.12);
+  --bg: #e5eee9;
+  --sidebar-bg: rgba(242, 248, 244, 0.92);
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-solid: #f9fcfa;
+  --surface-alt: #dae5df;
+  --ink: #0f241f;
+  --muted: #465d57;
+  --line: rgba(15, 36, 31, 0.11);
   --primary: #176b56;
-  --primary-2: #115342;
-  --primary-soft: #d9eee2;
+  --primary-2: #0f5140;
+  --primary-soft: #d6ede0;
   --primary-ink: #ffffff;
   --danger: #b42318;
-  --danger-soft: #fde8e6;
+  --danger-soft: #fde6e4;
   --warn: #8a5600;
-  --warn-soft: #fbecc7;
+  --warn-soft: #fbeac1;
   --info: #1d4e89;
-  --info-soft: #dfeefe;
-  --hero-a: #0c3329;
-  --hero-b: #165545;
-  --hero-c: #1c6653;
-  --shadow-card: 0 6px 22px rgba(12, 51, 41, 0.08), 0 1px 2px rgba(12, 51, 41, 0.05);
-  --shadow-lg: 0 16px 40px rgba(12, 51, 41, 0.15);
-
-  /* Classic UCN Soft Pastel Service Palettes (Day) */
-  --svc-sage-bg: #dff0e5;
-  --svc-sage-ink: #135a47;
-  --svc-sage-bd: #bedcc9;
-  --svc-lavender-bg: #ece6fa;
-  --svc-lavender-ink: #533893;
-  --svc-lavender-bd: #d5c9f2;
-  --svc-peach-bg: #fce6da;
-  --svc-peach-ink: #9c4824;
-  --svc-peach-bd: #f0ccb8;
-  --svc-rose-bg: #fae1e1;
-  --svc-rose-ink: #9c2f2f;
-  --svc-rose-bd: #edc3c3;
-  --svc-sky-bg: #e1ecfc;
-  --svc-sky-ink: #205291;
-  --svc-sky-bd: #c2d7f6;
-  --svc-gold-bg: #f6ead0;
-  --svc-gold-ink: #7f5412;
-  --svc-gold-bd: #e5d0a4;
+  --info-soft: #dcebfd;
+  --hero-a: #0a2f26;
+  --hero-b: #145242;
+  --hero-c: #1a6652;
+  --shadow-card: 0 6px 22px rgba(10, 47, 38, 0.07), 0 1px 2px rgba(10, 47, 38, 0.05);
+  --shadow-lg: 0 18px 42px rgba(10, 47, 38, 0.14);
 }
 
 .dark {
   color-scheme: dark;
-  --bg: #0c1614;
-  --surface: rgba(20, 34, 31, 0.86);
-  --surface-solid: #14221f;
-  --surface-alt: #1c2f2a;
-  --ink: #edf6f1;
-  --muted: #a1bab1;
-  --line: rgba(148, 210, 189, 0.14);
+  --bg: #08110f;
+  --sidebar-bg: rgba(12, 23, 20, 0.94);
+  --surface: rgba(17, 31, 28, 0.88);
+  --surface-solid: #12211e;
+  --surface-alt: #1b2f2a;
+  --ink: #eef7f3;
+  --muted: #9eb7ae;
+  --line: rgba(148, 210, 189, 0.13);
   --primary: #6fd8b4;
   --primary-2: #48be98;
-  --primary-soft: #1b3a31;
-  --primary-ink: #082019;
+  --primary-soft: rgba(72, 190, 152, 0.16);
+  --primary-ink: #061d16;
   --danger: #ff948b;
   --danger-soft: rgba(244, 63, 94, 0.20);
   --warn: #f8cb6a;
-  --warn-soft: rgba(245, 158, 11, 0.20);
+  --warn-soft: rgba(245, 158, 11, 0.18);
   --info: #8ec1fb;
-  --info-soft: rgba(59, 130, 246, 0.20);
-  --hero-a: #0a241e;
-  --hero-b: #134438;
+  --info-soft: rgba(59, 130, 246, 0.18);
+  --hero-a: #08201a;
+  --hero-b: #113e33;
   --hero-c: #185748;
-  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.36);
-  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
-
-  /* Classic UCN Soft Pastel Service Palettes (Night) */
-  --svc-sage-bg: #1a352c;
-  --svc-sage-ink: #7de0bd;
-  --svc-sage-bd: #285143;
-  --svc-lavender-bg: #27213a;
-  --svc-lavender-ink: #cbb8f8;
-  --svc-lavender-bd: #3c3259;
-  --svc-peach-bg: #36251d;
-  --svc-peach-ink: #f6b595;
-  --svc-peach-bd: #51382c;
-  --svc-rose-bg: #371e20;
-  --svc-rose-ink: #f7a3a3;
-  --svc-rose-bd: #532d30;
-  --svc-sky-bg: #1b293d;
-  --svc-sky-ink: #9bc5f9;
-  --svc-sky-bd: #2a3f5e;
-  --svc-gold-bg: #322918;
-  --svc-gold-ink: #f4cd7c;
-  --svc-gold-bd: #4c3e24;
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 22px 52px rgba(0, 0, 0, 0.56);
 }
 
 @layer base {
@@ -109,22 +71,23 @@
     margin: 0;
     background-color: var(--bg);
     background-image:
-      radial-gradient(ellipse 75% 45% at 12% -5%, rgba(23, 107, 86, 0.12), transparent 60%),
-      radial-gradient(ellipse 65% 40% at 92% 8%, rgba(28, 102, 83, 0.10), transparent 58%);
+      radial-gradient(ellipse 75% 45% at 12% -5%, rgba(23, 107, 86, 0.13), transparent 60%),
+      radial-gradient(ellipse 65% 40% at 92% 8%, rgba(20, 130, 110, 0.10), transparent 58%),
+      radial-gradient(ellipse 50% 35% at 50% 100%, rgba(16, 185, 129, 0.06), transparent 65%);
     background-attachment: fixed;
     color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     min-height: 100vh;
     overflow-x: clip;
-    transition: background-color 220ms ease, color 220ms ease;
+    transition: background-color 200ms ease, color 200ms ease;
   }
 
   .dark body {
     background-image:
-      radial-gradient(ellipse 80% 50% at 15% -10%, rgba(22, 101, 80, 0.24), transparent 60%),
-      radial-gradient(ellipse 70% 45% at 90% 10%, rgba(19, 68, 56, 0.20), transparent 60%),
-      radial-gradient(ellipse 60% 40% at 50% 100%, rgba(10, 36, 30, 0.30), transparent 65%);
+      radial-gradient(ellipse 80% 50% at 15% -10%, rgba(22, 101, 80, 0.28), transparent 60%),
+      radial-gradient(ellipse 70% 45% at 90% 10%, rgba(15, 76, 68, 0.22), transparent 60%),
+      radial-gradient(ellipse 60% 40% at 50% 100%, rgba(10, 36, 30, 0.34), transparent 65%);
     background-attachment: fixed;
   }
 
@@ -140,6 +103,20 @@
   option {
     background-color: var(--surface-solid);
     color: var(--ink);
+  }
+
+  /* Subtle, modern scrollbars across desktop browsers */
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(23, 107, 86, 0.22);
+    border-radius: 999px;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: rgba(111, 216, 180, 0.18);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(23, 107, 86, 0.38);
   }
 }
 
@@ -161,35 +138,23 @@
 }
 
 .dark .glass-card-hover:hover {
-  border-color: rgba(111, 216, 180, 0.40);
+  border-color: rgba(111, 216, 180, 0.38);
 }
 
 .accent-gradient {
-  background: linear-gradient(135deg, #176b56 0%, #115342 100%);
+  background: linear-gradient(135deg, #176b56 0%, #0f5140 100%);
 }
 
 .hero-gradient {
   background: linear-gradient(128deg, var(--hero-a) 0%, var(--hero-b) 55%, var(--hero-c) 100%);
 }
 
-/* Compact classic colored service tiles */
-.svc-tile {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 180ms ease;
+.sidebar-surface {
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--line);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
-.svc-tile:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lg);
-  filter: brightness(0.98);
-}
-.dark .svc-tile:hover {
-  filter: brightness(1.08);
-}
-.svc-sage { background: var(--svc-sage-bg); color: var(--svc-sage-ink); border-color: var(--svc-sage-bd); }
-.svc-lavender { background: var(--svc-lavender-bg); color: var(--svc-lavender-ink); border-color: var(--svc-lavender-bd); }
-.svc-peach { background: var(--svc-peach-bg); color: var(--svc-peach-ink); border-color: var(--svc-peach-bd); }
-.svc-rose { background: var(--svc-rose-bg); color: var(--svc-rose-ink); border-color: var(--svc-rose-bd); }
-.svc-sky { background: var(--svc-sky-bg); color: var(--svc-sky-ink); border-color: var(--svc-sky-bd); }
-.svc-gold { background: var(--svc-gold-bg); color: var(--svc-gold-ink); border-color: var(--svc-gold-bd); }
 
 /* Scroll reveal animation */
 .reveal {
@@ -218,10 +183,6 @@
   animation: modalIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-/* Silky-smooth zero-jump route transitions */
 @keyframes pageFade {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -230,13 +191,12 @@
   animation: pageFade 180ms ease-out;
 }
 
-/* Shimmer skeleton placeholder (prevents height collapse / jumping) */
 @keyframes shimmer {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
 .skeleton {
-  background: linear-gradient(90deg, var(--surface-alt) 25%, rgba(255,255,255,0.22) 50%, var(--surface-alt) 75%);
+  background: linear-gradient(90deg, var(--surface-alt) 25%, rgba(255,255,255,0.28) 50%, var(--surface-alt) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.35s ease-in-out infinite;
 }
@@ -246,9 +206,12 @@
   animation: shimmer 1.35s ease-in-out infinite;
 }
 
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
-  .glass-card-hover:hover, .svc-tile:hover { transform: none; }
+  .glass-card-hover:hover { transform: none; }
   .page-enter, .skeleton { animation: none; }
   html { scroll-behavior: auto; }
 }

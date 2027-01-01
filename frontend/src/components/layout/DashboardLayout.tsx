@@ -42,6 +42,7 @@ interface NavItem {
   to: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  tone: string;
   show: boolean;
   end?: boolean;
 }
@@ -114,32 +115,31 @@ export function DashboardLayout() {
     {
       title: 'Workspace',
       items: [
-        { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, show: true, end: true },
-        { to: '/dashboard/associations', label: 'Associations', icon: Building2, show: true },
-        { to: '/dashboard/activities', label: 'Activities', icon: CalendarDays, show: true },
-        { to: '/dashboard/blog', label: 'Memories & Blog', icon: BookOpen, show: true },
-        { to: '/dashboard/community', label: 'Community Feed', icon: Sparkles, show: true },
+        { to: '/dashboard', label: 'Overview', icon: LayoutDashboard, tone: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', show: true, end: true },
+        { to: '/dashboard/associations', label: 'Associations', icon: Building2, tone: 'bg-teal-500/15 text-teal-700 dark:text-teal-300', show: true },
+        { to: '/dashboard/activities', label: 'Activities', icon: CalendarDays, tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300', show: true },
+        { to: '/dashboard/blog', label: 'Memories & Blog', icon: BookOpen, tone: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300', show: true },
+        { to: '/dashboard/community', label: 'Community Feed', icon: Sparkles, tone: 'bg-violet-500/15 text-violet-700 dark:text-violet-300', show: true },
       ],
     },
     {
       title: 'Campus Services',
       items: [
-        { to: '/dashboard/support', label: 'Blood & Support', icon: HeartPulse, show: true },
-        { to: '/dashboard/services', label: 'Career & Services', icon: GraduationCap, show: true },
-        { to: '/dashboard/alumni', label: 'Alumni Network', icon: Award, show: true },
-        { to: '/dashboard/notices', label: 'Notices', icon: Bell, show: true },
-        { to: '/dashboard/profile', label: 'My Profile', icon: UserCircle2, show: true },
+        { to: '/dashboard/support', label: 'Blood & Support', icon: HeartPulse, tone: 'bg-rose-500/15 text-rose-700 dark:text-rose-300', show: true },
+        { to: '/dashboard/services', label: 'Career & Services', icon: GraduationCap, tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', show: true },
+        { to: '/dashboard/alumni', label: 'Alumni Network', icon: Award, tone: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300', show: true },
+        { to: '/dashboard/notices', label: 'Notices', icon: Bell, tone: 'bg-orange-500/15 text-orange-700 dark:text-orange-300', show: true },
       ],
     },
     {
       title: 'Governance',
       items: [
-        { to: '/dashboard/members', label: 'Members', icon: Users, show: canMembers },
-        { to: '/dashboard/committee', label: 'Committee', icon: UserCheck, show: canCommittee },
-        { to: '/dashboard/verifications', label: 'Verifications', icon: ClipboardCheck, show: canVerify },
-        { to: '/dashboard/users', label: 'User Management', icon: ShieldCheck, show: canManageUsers },
-        { to: '/dashboard/finance', label: 'Finance Ledger', icon: DollarSign, show: canFinance },
-        { to: '/dashboard/audit-logs', label: 'Audit Logs', icon: Activity, show: canAudit },
+        { to: '/dashboard/members', label: 'Members', icon: Users, tone: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300', show: canMembers },
+        { to: '/dashboard/committee', label: 'Committee', icon: UserCheck, tone: 'bg-teal-500/15 text-teal-700 dark:text-teal-300', show: canCommittee },
+        { to: '/dashboard/verifications', label: 'Verifications', icon: ClipboardCheck, tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', show: canVerify },
+        { to: '/dashboard/users', label: 'User Management', icon: ShieldCheck, tone: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', show: canManageUsers },
+        { to: '/dashboard/finance', label: 'Finance Ledger', icon: DollarSign, tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300', show: canFinance },
+        { to: '/dashboard/audit-logs', label: 'Audit Logs', icon: Activity, tone: 'bg-rose-500/15 text-rose-700 dark:text-rose-300', show: canAudit },
       ],
     },
   ], [canMembers, canCommittee, canVerify, canManageUsers, canFinance, canAudit]);
@@ -205,40 +205,40 @@ export function DashboardLayout() {
         </button>
       </div>
 
-      {/* Top sidebar profile summary matching requested design */}
+      {/* Top sidebar profile card — single clean entry point to My Profile */}
       <div className="p-3 border-b border-[var(--line)]">
         <button
           type="button"
           onClick={() => navigate('/dashboard/profile')}
-          className="w-full flex items-center gap-3 rounded-xl p-2.5 bg-[var(--surface-alt)] hover:border-[var(--primary)] border border-transparent transition text-left"
+          className="w-full flex items-center gap-3 rounded-2xl p-2.5 bg-gradient-to-br from-emerald-500/[0.12] via-[var(--surface)] to-teal-500/[0.08] border border-emerald-600/20 dark:border-emerald-400/20 hover:border-emerald-500/45 transition text-left shadow-sm"
         >
           {me.avatarUrl ? (
-            <img src={me.avatarUrl} alt={me.displayName} className="w-10 h-10 rounded-full object-cover shrink-0 border border-[var(--line)]" />
+            <img src={me.avatarUrl} alt={me.displayName} className="w-10 h-10 rounded-full object-cover shrink-0 border border-emerald-400/40" />
           ) : (
-            <div className="w-10 h-10 rounded-full accent-gradient text-white grid place-items-center text-sm font-extrabold shrink-0">
+            <div className="w-10 h-10 rounded-full accent-gradient text-white grid place-items-center text-sm font-extrabold shrink-0 shadow-md shadow-emerald-900/25">
               {initials(me.displayName)}
             </div>
           )}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-extrabold text-[var(--ink)] truncate">{me.displayName}</p>
             <p className="text-[11px] text-[var(--muted)] truncate">{me.email}</p>
-            <span className="inline-block mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)]">
+            <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-700 text-white dark:bg-emerald-500/20 dark:text-emerald-300">
               {primaryRole}
             </span>
           </div>
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-3 space-y-5">
+      <nav className="flex-1 overflow-y-auto no-scrollbar p-3 space-y-4">
         {navGroups.map((group) => {
           const visible = group.items.filter((i) => i.show);
           if (!visible.length) return null;
           return (
             <div key={group.title}>
-              <p className="px-3 mb-1.5 text-[10px] font-extrabold uppercase tracking-widest text-[var(--muted)]">
+              <p className="px-2.5 mb-1.5 text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--muted)]">
                 {group.title}
               </p>
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {visible.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -247,15 +247,25 @@ export function DashboardLayout() {
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-bold transition-all ${
+                        `flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[13px] font-bold transition-all ${
                           isActive
-                            ? 'accent-gradient text-white shadow-md shadow-emerald-950/25'
-                            : 'text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-alt)]'
+                            ? 'accent-gradient text-white shadow-md shadow-emerald-900/25'
+                            : 'text-[var(--ink)]/85 hover:text-[var(--ink)] hover:bg-[var(--surface-alt)]/80'
                         }`
                       }
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      {({ isActive }) => (
+                        <>
+                          <span
+                            className={`w-7 h-7 rounded-lg grid place-items-center shrink-0 transition ${
+                              isActive ? 'bg-white/20 text-white' : item.tone
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                          </span>
+                          <span className="truncate">{item.label}</span>
+                        </>
+                      )}
                     </NavLink>
                   );
                 })}
@@ -286,7 +296,7 @@ export function DashboardLayout() {
   return (
     <div className="min-h-screen flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-64 shrink-0 flex-col sticky top-0 h-screen glass-card border-y-0 border-l-0 rounded-none z-30">
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col sticky top-0 h-screen sidebar-surface z-30">
         {sidebarContent}
       </aside>
 

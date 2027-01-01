@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Ban,
+  CheckCircle2,
   Edit3,
   PauseCircle,
   PlayCircle,
   Search,
+  ShieldAlert,
+  ShieldCheck,
   ShieldPlus,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -156,11 +160,11 @@ export function UsersPage() {
         <p className="text-sm text-[var(--muted)]">Full account governance with server-enforced protected-role guards and audit-logged deletions.</p>
       </div>
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard value={users.length} label="Total Accounts" />
-        <KpiCard value={users.filter((u) => u.status === 'ACTIVE').length} label="Active" accent="from-emerald-500 to-teal-500" />
-        <KpiCard value={users.filter((u) => u.verificationStatus === 'VERIFIED').length} label="Verified" accent="from-cyan-500 to-sky-500" />
-        <KpiCard value={users.filter((u) => ['SUSPENDED', 'BLOCKED', 'DEACTIVATED'].includes(u.status)).length} label="Restricted" accent="from-rose-500 to-red-600" />
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard value={users.length} label="Total Accounts" sub="registered users" icon={<Users className="w-5 h-5" />} tone="emerald" />
+        <KpiCard value={users.filter((u) => u.status === 'ACTIVE').length} label="Active" sub="currently enabled" icon={<CheckCircle2 className="w-5 h-5" />} tone="teal" />
+        <KpiCard value={users.filter((u) => u.verificationStatus === 'VERIFIED').length} label="Verified" sub="identity approved" icon={<ShieldCheck className="w-5 h-5" />} tone="sky" />
+        <KpiCard value={users.filter((u) => ['SUSPENDED', 'BLOCKED', 'DEACTIVATED'].includes(u.status)).length} label="Restricted" sub="suspended or blocked" icon={<ShieldAlert className="w-5 h-5" />} tone="rose" />
       </section>
 
       <div className="glass-card rounded-2xl p-3 flex flex-col gap-3">

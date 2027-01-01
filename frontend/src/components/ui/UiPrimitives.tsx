@@ -53,39 +53,102 @@ export function StatusPill({
 export function EmptyState({
   title,
   subtitle = 'New updates will appear here once published from the database.',
+  icon,
   action,
 }: {
   title: string;
   subtitle?: string;
+  icon?: ReactNode;
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl p-8 text-center flex flex-col items-center justify-center gap-2 col-span-full border border-dashed border-emerald-700/25 dark:border-emerald-400/20 bg-gradient-to-br from-emerald-500/[0.06] via-[var(--surface)] to-teal-500/[0.06]">
-      <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] grid place-items-center mb-1">
-        <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)]/70" />
+    <div className="rounded-2xl p-6 text-center flex flex-col items-center justify-center gap-2 col-span-full border border-dashed border-emerald-800/20 dark:border-emerald-400/20 bg-gradient-to-br from-emerald-500/[0.06] via-[var(--surface)] to-teal-500/[0.06]">
+      <div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] grid place-items-center mb-0.5 shadow-sm">
+        {icon || <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)]" />}
       </div>
-      <p className="text-base font-extrabold text-[var(--ink)]">{title}</p>
-      <p className="text-sm text-[var(--muted)] max-w-md">{subtitle}</p>
+      <p className="text-sm font-extrabold text-[var(--ink)]">{title}</p>
+      <p className="text-xs text-[var(--muted)] max-w-md leading-relaxed">{subtitle}</p>
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }
 
+export type KpiTone = 'emerald' | 'sky' | 'rose' | 'amber' | 'indigo' | 'teal';
+
+const KPI_TONE_STYLES: Record<KpiTone, { card: string; bar: string; badge: string }> = {
+  emerald: {
+    card: 'bg-gradient-to-br from-emerald-50/95 via-white/95 to-teal-50/80 border-emerald-200/80 dark:from-emerald-950/55 dark:via-[var(--surface)] dark:to-teal-950/35 dark:border-emerald-500/25',
+    bar: 'from-emerald-600 to-teal-500',
+    badge: 'bg-emerald-600 text-white shadow-emerald-700/25',
+  },
+  sky: {
+    card: 'bg-gradient-to-br from-sky-50/95 via-white/95 to-blue-50/80 border-sky-200/80 dark:from-sky-950/55 dark:via-[var(--surface)] dark:to-blue-950/35 dark:border-sky-500/25',
+    bar: 'from-sky-600 to-cyan-500',
+    badge: 'bg-sky-600 text-white shadow-sky-700/25',
+  },
+  rose: {
+    card: 'bg-gradient-to-br from-rose-50/95 via-white/95 to-orange-50/75 border-rose-200/80 dark:from-rose-950/55 dark:via-[var(--surface)] dark:to-orange-950/30 dark:border-rose-500/25',
+    bar: 'from-rose-600 to-orange-500',
+    badge: 'bg-rose-600 text-white shadow-rose-700/25',
+  },
+  amber: {
+    card: 'bg-gradient-to-br from-amber-50/95 via-white/95 to-yellow-50/75 border-amber-200/80 dark:from-amber-950/55 dark:via-[var(--surface)] dark:to-yellow-950/30 dark:border-amber-500/25',
+    bar: 'from-amber-500 to-orange-500',
+    badge: 'bg-amber-500 text-slate-950 shadow-amber-700/20',
+  },
+  indigo: {
+    card: 'bg-gradient-to-br from-indigo-50/95 via-white/95 to-violet-50/75 border-indigo-200/80 dark:from-indigo-950/55 dark:via-[var(--surface)] dark:to-violet-950/35 dark:border-indigo-500/25',
+    bar: 'from-indigo-600 to-violet-500',
+    badge: 'bg-indigo-600 text-white shadow-indigo-700/25',
+  },
+  teal: {
+    card: 'bg-gradient-to-br from-teal-50/95 via-white/95 to-cyan-50/80 border-teal-200/80 dark:from-teal-950/55 dark:via-[var(--surface)] dark:to-cyan-950/35 dark:border-teal-500/25',
+    bar: 'from-teal-600 to-cyan-500',
+    badge: 'bg-teal-600 text-white shadow-teal-700/25',
+  },
+};
+
 export function KpiCard({
   value,
   label,
-  accent = 'from-emerald-500 to-teal-500',
+  sub,
+  icon,
+  tone,
+  accent,
 }: {
   value: string | number;
   label: string;
+  sub?: string;
+  icon?: ReactNode;
+  tone?: KpiTone;
   accent?: string;
 }) {
+  const inferredTone: KpiTone =
+    tone ||
+    (accent?.includes('rose') || accent?.includes('red')
+      ? 'rose'
+      : accent?.includes('sky') || accent?.includes('cyan')
+      ? 'sky'
+      : accent?.includes('amber') || accent?.includes('yellow')
+      ? 'amber'
+      : accent?.includes('indigo') || accent?.includes('violet')
+      ? 'indigo'
+      : 'emerald');
+  const st = KPI_TONE_STYLES[inferredTone];
   return (
-    <div className="glass-card glass-card-hover rounded-2xl overflow-hidden">
-      <div className={`h-1 w-full bg-gradient-to-r ${accent}`} />
-      <div className="p-4">
-        <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{label}</p>
-        <p className="font-display text-3xl font-bold mt-1 text-[var(--ink)]">{value}</p>
+    <div className={`rounded-2xl border overflow-hidden shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${st.card}`}>
+      <div className={`h-1 w-full bg-gradient-to-r ${accent || st.bar}`} />
+      <div className="p-4 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] truncate">{label}</p>
+          <p className="font-display text-3xl font-bold mt-0.5 text-[var(--ink)] leading-tight">{value}</p>
+          {sub && <p className="text-[11px] font-semibold text-[var(--muted)] mt-1 truncate">{sub}</p>}
+        </div>
+        {icon && (
+          <div className={`w-11 h-11 rounded-2xl grid place-items-center shrink-0 shadow-md ${st.badge}`}>
+            {icon}
+          </div>
+        )}
       </div>
     </div>
   );

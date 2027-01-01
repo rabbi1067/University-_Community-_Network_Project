@@ -2,12 +2,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   Check,
+  CheckCircle2,
+  Clock,
   Edit3,
   PauseCircle,
   PlayCircle,
   Search,
+  ShieldAlert,
   ShieldPlus,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -181,11 +185,11 @@ export function MembersPage() {
         <p className="text-sm text-[var(--muted)]">Approve applicants, delegate leadership roles, edit district tags, and enforce governance.</p>
       </div>
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard value={members.length} label="Total Members" />
-        <KpiCard value={activeCount} label="Active" accent="from-emerald-500 to-green-500" />
-        <KpiCard value={pendingCount} label="Pending Review" accent="from-amber-500 to-yellow-500" />
-        <KpiCard value={restrictedCount} label="Suspended / Blocked" accent="from-rose-500 to-red-600" />
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard value={members.length} label="Total Members" sub="in current scope" icon={<Users className="w-5 h-5" />} tone="indigo" />
+        <KpiCard value={activeCount} label="Active" sub="approved members" icon={<CheckCircle2 className="w-5 h-5" />} tone="emerald" />
+        <KpiCard value={pendingCount} label="Pending Review" sub="awaiting decision" icon={<Clock className="w-5 h-5" />} tone="amber" />
+        <KpiCard value={restrictedCount} label="Suspended / Blocked" sub="action restricted" icon={<ShieldAlert className="w-5 h-5" />} tone="rose" />
       </section>
 
       <div className="glass-card rounded-2xl p-3 flex flex-col gap-3">

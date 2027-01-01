@@ -45,12 +45,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if ("/api/v1/auth/login".equals(path) && "POST".equalsIgnoreCase(request.getMethod())) {
             limit = 5;
             bucket = "login:" + remoteAddr;
+        } else if ("/api/v1/auth/google".equals(path) && "POST".equalsIgnoreCase(request.getMethod())) {
+            limit = 10;
+            bucket = "google-auth:" + remoteAddr;
         } else if (path != null && (path.startsWith("/api/v1/auth/password/") || path.startsWith("/api/v1/auth/email/"))) {
             limit = 3;
             bucket = "auth-token:" + remoteAddr;
         } else if ("/api/v1/auth/register".equals(path) && "POST".equalsIgnoreCase(request.getMethod())) {
             limit = 10;
             bucket = "register:" + remoteAddr;
+        } else if ("/api/v1/media/upload".equals(path) && "POST".equalsIgnoreCase(request.getMethod())) {
+            limit = 5;
+            bucket = "upload:" + (request.getUserPrincipal() != null ? request.getUserPrincipal().getName() : remoteAddr);
         } else if ("/api/v1/public/search".equals(path)) {
             limit = 30;
             bucket = "search:" + remoteAddr;

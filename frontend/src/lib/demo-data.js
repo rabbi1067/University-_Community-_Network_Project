@@ -612,15 +612,17 @@ const db = {
     { id: 'nf-3', category: 'BLOOD', title: 'Urgent Blood Call (A-)', safeBody: 'Rajshahi Medical College needs A- donors — cross-division support is open.', createdAt: '2026-12-20T08:40:00Z', readAt: null },
     { id: 'nf-4', category: 'VERIFICATION', title: 'Account Verification Approved', safeBody: 'Your Southeast University account is active.', createdAt: '2026-12-19T14:20:00Z', readAt: '2026-12-19T15:00:00Z' },
   ],
+  auditRetentionDays: 90,
   auditLogs: [
-    { id: 'au-1', action: 'USER_LOGIN', resourceType: 'AUTH', targetRoute: '#overview', actorName: 'Kamrul Hasan', actorRole: 'ASSOCIATION_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Workspace Session', reason: 'Signed in via demo portal', occurredAt: '2026-12-20T09:50:00Z' },
-    { id: 'au-2', action: 'DONATION_SUBMITTED', resourceType: 'FINANCE', targetRoute: '#finance', actorName: 'Rafiq Hasan', actorRole: 'COMMITTEE_MEMBER', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Winter Clothing & Warmth Drive', reason: '৳8,500 · Nagad TrxID NGD-55109C (RCP-2026-0155)', occurredAt: '2026-12-20T09:00:00Z' },
-    { id: 'au-3', action: 'STUDENT_VERIFIED', resourceType: 'USER', targetRoute: '#users', actorName: 'Nusrat Jahan', actorRole: 'CENTRAL_MODERATOR', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Farhana Islam', reason: 'SEU ID proof verified', occurredAt: '2026-12-20T08:10:00Z' },
-    { id: 'au-4', action: 'MEMBERSHIP_APPROVED', resourceType: 'MEMBERSHIP', targetRoute: '#members', actorName: 'Tanvir Ahmed', actorRole: 'ASSOCIATION_ADMIN', associationId: ASSOCS[1].id, associationName: 'Rajshahi Association', targetName: 'Rafiq Hasan', reason: 'Verified student (Rajshahi · Boalia)', occurredAt: '2026-12-20T07:45:00Z' },
-    { id: 'au-5', action: 'FINANCE_APPROVED', resourceType: 'FINANCE', targetRoute: '#finance', actorName: 'Md. Fazle Rabbi', actorRole: 'SUPER_ADMIN', associationId: ASSOCS[1].id, associationName: 'Rajshahi Association', targetName: 'Pitha Utsab 2027', reason: 'Approved ৳20,000 sponsorship (TechNova BD Ltd)', occurredAt: '2026-12-19T16:20:00Z' },
-    { id: 'au-6', action: 'COMMITTEE_MEMBER_ADDED', resourceType: 'COMMITTEE', targetRoute: '#committee', actorName: 'Kamrul Hasan', actorRole: 'ASSOCIATION_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Mehedi Karim', reason: 'Appointed Vice President (Gazipur)', occurredAt: '2026-12-19T13:15:00Z' },
-    { id: 'au-7', action: 'EVENT_UPDATED', resourceType: 'EVENT', targetRoute: '#activities', actorName: 'Kamrul Hasan', actorRole: 'ASSOCIATION_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Career & CV Mentoring Session', reason: 'Updated speakers & seat limit', occurredAt: '2026-12-18T15:30:00Z' },
-    { id: 'au-8', action: 'ASSOCIATION_ACTIVATED', resourceType: 'ASSOCIATION', targetRoute: '#associations', actorName: 'Md. Fazle Rabbi', actorRole: 'SUPER_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Dhaka Association', reason: 'Launch ready', occurredAt: '2026-12-18T12:00:00Z' },
+    { id: 'au-0', action: 'LOGIN_SUCCESS', resourceType: 'AUTH', targetRoute: '/dashboard/users', actorName: 'Md. Fazle Rabbi', actorEmail: 'admin@seu.edu.bd', actorRole: 'SUPER_ADMIN', associationId: null, associationName: 'Central (All Divisions)', targetName: 'Workspace Session', reason: 'Signed in with role SUPER_ADMIN', occurredAt: new Date(Date.now() - 10 * 60 * 1000).toISOString() },
+    { id: 'au-1', action: 'LOGIN_SUCCESS', resourceType: 'AUTH', targetRoute: '/dashboard/users', actorName: 'Kamrul Hasan', actorEmail: 'dhaka.admin@seu.edu.bd', actorRole: 'ASSOCIATION_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Workspace Session', reason: 'Signed in with role ASSOCIATION_ADMIN', occurredAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString() },
+    { id: 'au-2', action: 'DONATION_SUBMITTED', resourceType: 'FINANCE', targetRoute: '/dashboard/finance', actorName: 'Rafiq Hasan', actorEmail: 'rafiq.cse@seu.edu.bd', actorRole: 'COMMITTEE_MEMBER', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Winter Clothing & Warmth Drive', reason: '৳8,500 · Nagad TrxID NGD-55109C (RCP-2026-0155)', occurredAt: new Date(Date.now() - 1 * 86400000).toISOString() },
+    { id: 'au-3', action: 'STUDENT_VERIFIED', resourceType: 'USER', targetRoute: '/dashboard/users', actorName: 'Nusrat Jahan', actorEmail: 'central@seu.edu.bd', actorRole: 'CENTRAL_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Farhana Islam', reason: 'SEU ID proof verified', occurredAt: new Date(Date.now() - 3 * 86400000).toISOString() },
+    { id: 'au-4', action: 'MEMBERSHIP_APPROVED', resourceType: 'MEMBERSHIP', targetRoute: '/dashboard/members', actorName: 'Tanvir Ahmed', actorEmail: 'rajshahi.admin@seu.edu.bd', actorRole: 'ASSOCIATION_ADMIN', associationId: ASSOCS[1].id, associationName: 'Rajshahi Association', targetName: 'Rafiq Hasan', reason: 'Verified student (Rajshahi · Boalia)', occurredAt: new Date(Date.now() - 5 * 86400000).toISOString() },
+    { id: 'au-5', action: 'FINANCE_APPROVED', resourceType: 'FINANCE', targetRoute: '/dashboard/finance', actorName: 'Md. Fazle Rabbi', actorEmail: 'admin@seu.edu.bd', actorRole: 'SUPER_ADMIN', associationId: ASSOCS[1].id, associationName: 'Rajshahi Association', targetName: 'Pitha Utsab 2027', reason: 'Approved ৳20,000 sponsorship (TechNova BD Ltd)', occurredAt: new Date(Date.now() - 12 * 86400000).toISOString() },
+    { id: 'au-6', action: 'COMMITTEE_MEMBER_ADDED', resourceType: 'COMMITTEE', targetRoute: '/dashboard/committee', actorName: 'Kamrul Hasan', actorEmail: 'dhaka.admin@seu.edu.bd', actorRole: 'ASSOCIATION_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Mehedi Karim', reason: 'Appointed Vice President (Gazipur)', occurredAt: new Date(Date.now() - 45 * 86400000).toISOString() },
+    { id: 'au-7', action: 'EVENT_UPDATED', resourceType: 'EVENT', targetRoute: '/dashboard/activities', actorName: 'Kamrul Hasan', actorEmail: 'dhaka.admin@seu.edu.bd', actorRole: 'ASSOCIATION_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Career & CV Mentoring Session', reason: 'Updated speakers & seat limit', occurredAt: new Date(Date.now() - 110 * 86400000).toISOString() },
+    { id: 'au-8', action: 'ASSOCIATION_ACTIVATED', resourceType: 'ASSOCIATION', targetRoute: '/dashboard/associations', actorName: 'Md. Fazle Rabbi', actorEmail: 'admin@seu.edu.bd', actorRole: 'SUPER_ADMIN', associationId: ASSOCS[0].id, associationName: 'Dhaka Association', targetName: 'Dhaka Association', reason: 'Launch ready', occurredAt: new Date(Date.now() - 200 * 86400000).toISOString() },
   ],
   careers: [
     {
@@ -1039,17 +1041,18 @@ export function getDemoAccount() {
 function resolveAuditRoute(resourceType, action = '') {
   const rt = String(resourceType || '').toUpperCase();
   const act = String(action || '').toUpperCase();
-  if (rt === 'FINANCE' || act.includes('DONATION') || act.includes('SPONSOR') || act.includes('EXPENSE')) return '#finance';
-  if (rt === 'COMMITTEE') return '#committee';
-  if (rt === 'MEMBERSHIP') return '#members';
-  if (rt === 'USER' && !act.includes('LOGIN')) return '#users';
-  if (rt === 'EVENT' || rt === 'CAMPAIGN') return '#activities';
-  if (rt === 'ASSOCIATION') return '#associations';
-  if (rt === 'BLOOD' || rt === 'HELP' || rt === 'VOLUNTEER') return '#support';
-  if (rt === 'CAREER' || rt === 'LOST_FOUND' || rt === 'HOUSING' || rt === 'RESEARCH') return '#services';
-  if (rt === 'BLOG') return '#blog';
-  if (rt === 'NOTICE') return '#notices';
-  return '#overview';
+  if (rt === 'FINANCE' || act.includes('DONATION') || act.includes('SPONSOR') || act.includes('EXPENSE')) return '/dashboard/finance';
+  if (rt === 'COMMITTEE') return '/dashboard/committee';
+  if (rt === 'MEMBERSHIP') return '/dashboard/members';
+  if (rt === 'AUTH' || act.includes('LOGIN')) return '/dashboard/users';
+  if (rt === 'USER') return '/dashboard/users';
+  if (rt === 'EVENT' || rt === 'CAMPAIGN') return '/dashboard/activities';
+  if (rt === 'ASSOCIATION') return '/dashboard/associations';
+  if (rt === 'BLOOD' || rt === 'HELP' || rt === 'VOLUNTEER') return '/dashboard/support';
+  if (rt === 'CAREER' || rt === 'LOST_FOUND' || rt === 'HOUSING' || rt === 'RESEARCH') return '/dashboard/services';
+  if (rt === 'BLOG') return '/dashboard/blog';
+  if (rt === 'NOTICE') return '/dashboard/notices';
+  return '/dashboard';
 }
 
 function pushAudit(account, action, resourceType, reason, { associationId = null, targetName = '', targetRoute = null } = {}) {
@@ -1060,6 +1063,7 @@ function pushAudit(account, action, resourceType, reason, { associationId = null
     resourceType,
     targetRoute: targetRoute || resolveAuditRoute(resourceType, action),
     actorName: account?.displayName || 'System',
+    actorEmail: account?.email || '',
     actorRole: account?.roles?.[0] || 'USER',
     associationId: assoc?.id || associationId || null,
     associationName: assoc?.name || 'Central (All Divisions)',
@@ -1202,7 +1206,26 @@ function dispatchDemoRequest(method, rawPath, body) {
     const daysElapsed = Math.max(0, Math.floor((Date.now() - new Date(merged.createdAt).getTime()) / 86400000));
     const graceDaysLeft = complete ? 0 : Math.max(0, 7 - daysElapsed);
     const profileRequired = !complete && daysElapsed >= 7;
-    return { ...merged, profileComplete: complete, profileGraceDaysLeft: graceDaysLeft, profileRequired };
+    const missingProfileFields = [];
+    if (!String(merged.phone || '').trim()) missingProfileFields.push('phone');
+    if (!hasDivision) missingProfileFields.push('division');
+    if (!String(merged.bloodGroup || '').trim()) missingProfileFields.push('bloodGroup');
+    if (!String(merged.presentAddress || '').trim()) missingProfileFields.push('presentAddress');
+    const scopedAssociations = merged.associations || [];
+    return {
+      ...merged,
+      scopedAssociations,
+      primaryAssociationId: scopedAssociations[0]?.id || undefined,
+      primaryAssociationName: scopedAssociations[0]?.name || undefined,
+      profileComplete: complete,
+      profileIncomplete: !complete,
+      profileGraceDaysLeft: graceDaysLeft,
+      profileDaysRemaining: graceDaysLeft,
+      profileRequired,
+      profileGateLocked: profileRequired,
+      missingProfileFields,
+      demoMode: true,
+    };
   }
 
   if (method === 'GET' && path === '/public/site-settings') return db.siteSettings;
@@ -1537,7 +1560,7 @@ function dispatchDemoRequest(method, rawPath, body) {
       } else if (body.coverImageUrl !== undefined) {
         b.coverImageUrl = body.coverImageUrl;
       }
-      pushAudit(account, 'BLOG_POST_UPDATED', 'BLOG', `Edited "${b.title}"`, { associationId: b.associationId, targetName: b.title, targetRoute: '#blog' });
+      pushAudit(account, 'BLOG_POST_UPDATED', 'BLOG', `Edited "${b.title}"`, { associationId: b.associationId, targetName: b.title, targetRoute: '/dashboard/blog' });
     }
     return b;
   }
@@ -1922,7 +1945,7 @@ function dispatchDemoRequest(method, rawPath, body) {
       throw Object.assign(new Error('You can only delete your own stories or stories inside your division.'), { status: 403 });
     }
     db.blogPosts.splice(idx, 1);
-    pushAudit(account, 'BLOG_POST_DELETED', 'BLOG', `Deleted "${b.title}"`, { associationId: b.associationId, targetName: b.title, targetRoute: '#blog' });
+    pushAudit(account, 'BLOG_POST_DELETED', 'BLOG', `Deleted "${b.title}"`, { associationId: b.associationId, targetName: b.title, targetRoute: '/dashboard/blog' });
     return null;
   }
   if (method === 'GET' && path === '/public/alumni') return db.alumni.filter((a) => a.verificationStatus === 'VERIFIED');
@@ -2426,7 +2449,7 @@ function dispatchDemoRequest(method, rawPath, body) {
         };
         localStorage.setItem('ucn-demo-profile-overrides', JSON.stringify(allOv));
       } catch { /* ignore */ }
-      pushAudit(account, 'PROFILE_COMPLETED', 'USER', `Updated profile (${bg} · ${addr.slice(0, 40)})`, { targetName: account.displayName, targetRoute: '#profile' });
+      pushAudit(account, 'PROFILE_COMPLETED', 'USER', `Updated profile (${bg} · ${addr.slice(0, 40)})`, { targetName: account.displayName, targetRoute: '/dashboard/profile' });
     }
     return { ...account, email: account?.email, profileComplete: true, profileGraceDaysLeft: 0, profileRequired: false };
   }
@@ -2520,7 +2543,7 @@ function dispatchDemoRequest(method, rawPath, body) {
       createdAt: new Date().toISOString(),
     };
     db.financeLedger.unshift(rec);
-    pushAudit(account, `${kind}_SUBMITTED`, 'FINANCE', `৳${rec.amount.toLocaleString()} · ${rec.targetTitle} (${rec.reference})`, { associationId: rec.associationId, targetName: rec.donorName, targetRoute: '#finance' });
+    pushAudit(account, `${kind}_SUBMITTED`, 'FINANCE', `৳${rec.amount.toLocaleString()} · ${rec.targetTitle} (${rec.reference})`, { associationId: rec.associationId, targetName: rec.donorName, targetRoute: '/dashboard/finance' });
     return rec;
   }
   if (method === 'POST' && /^\/finance\/[^/]+\/(approve|reject)$/.test(path)) {
@@ -2532,7 +2555,7 @@ function dispatchDemoRequest(method, rawPath, body) {
     }
     rec.status = act === 'approve' ? 'APPROVED' : 'REJECTED';
     if (act === 'reject') rec.rejectReason = body?.reason || 'Rejected by reviewer';
-    pushAudit(account, `FINANCE_${rec.status}`, 'FINANCE', `${rec.kind} ৳${Number(rec.amount || 0).toLocaleString()} · ${rec.targetTitle}${act === 'reject' && rec.rejectReason ? ` (${rec.rejectReason})` : ''}`, { associationId: rec.associationId, targetName: rec.reference, targetRoute: '#finance' });
+    pushAudit(account, `FINANCE_${rec.status}`, 'FINANCE', `${rec.kind} ৳${Number(rec.amount || 0).toLocaleString()} · ${rec.targetTitle}${act === 'reject' && rec.rejectReason ? ` (${rec.rejectReason})` : ''}`, { associationId: rec.associationId, targetName: rec.reference, targetRoute: '/dashboard/finance' });
     return rec;
   }
   if (method === 'POST' && /^\/careers\/[^/]+\/save$/.test(path)) {
@@ -2712,7 +2735,7 @@ const DELEGATABLE_ROLES = [
     pushAudit(account, 'MEMBER_ROLE_ASSIGNED', 'MEMBERSHIP', `${body?.reason || `Role set to ${requested}`}`, {
       associationId: m.associationId,
       targetName: u?.displayName || m.userId,
-      targetRoute: '#members',
+      targetRoute: '/dashboard/members',
     });
     return { ...m, roleCode: requested };
   }
@@ -2771,15 +2794,49 @@ const DELEGATABLE_ROLES = [
   }
   if (method === 'GET' && path === '/admin/audit-logs') {
     const filterAssoc = params.get('associationId');
-    const enriched = db.auditLogs.map((l) => ({
+    const q = String(params.get('q') || '').trim().toLowerCase();
+    const limit = Math.min(Math.max(Number(params.get('limit') || 300), 1), 500);
+    let enriched = db.auditLogs.map((l) => ({
       ...l,
       targetRoute: l.targetRoute || resolveAuditRoute(l.resourceType, l.action),
       actorRole: l.actorRole || 'ADMIN',
+      actorEmail: l.actorEmail || '',
     }));
     if (filterAssoc && filterAssoc !== 'ALL') {
-      return enriched.filter((l) => l.associationId === filterAssoc);
+      enriched = enriched.filter((l) => l.associationId === filterAssoc);
     }
-    return enriched;
+    if (q) {
+      enriched = enriched.filter((l) =>
+        `${l.action} ${l.resourceType} ${l.actorName || ''} ${l.actorEmail || ''} ${l.reason || ''} ${l.targetName || ''} ${l.associationName || ''}`
+          .toLowerCase()
+          .includes(q)
+      );
+    }
+    return enriched.slice(0, limit);
+  }
+  if (method === 'GET' && path === '/admin/audit-logs/retention') {
+    if (!account?.permissions?.includes('ROLE_MANAGE')) {
+      throw Object.assign(new Error('Only Super Admin can view retention policy.'), { status: 403 });
+    }
+    const oldest = db.auditLogs.reduce((min, l) => (!min || Date.parse(l.occurredAt) < Date.parse(min) ? l.occurredAt : min), null);
+    return { days: db.auditRetentionDays || 90, totalLogs: db.auditLogs.length, oldestLogAt: oldest, purgedNow: 0, allowedDays: [30, 90, 180, 365] };
+  }
+  if (method === 'PUT' && path === '/admin/audit-logs/retention') {
+    if (!account?.permissions?.includes('ROLE_MANAGE')) {
+      throw Object.assign(new Error('Only Super Admin can update retention policy.'), { status: 403 });
+    }
+    const days = Number(body?.days);
+    if (![30, 90, 180, 365].includes(days)) {
+      throw Object.assign(new Error('Retention period must be 30, 90, 180, or 365 days.'), { status: 400 });
+    }
+    db.auditRetentionDays = days;
+    const cutoff = Date.now() - days * 86400000;
+    const before = db.auditLogs.length;
+    db.auditLogs = db.auditLogs.filter((l) => Date.parse(l.occurredAt) >= cutoff);
+    const purgedNow = before - db.auditLogs.length;
+    pushAudit(account, 'AUDIT_RETENTION_UPDATED', 'AUDIT', `Rolling retention set to ${days} days (purged ${purgedNow} old rows)`, { targetName: 'Retention Policy', targetRoute: '/dashboard/audit-logs' });
+    const oldest = db.auditLogs.reduce((min, l) => (!min || Date.parse(l.occurredAt) < Date.parse(min) ? l.occurredAt : min), null);
+    return { days, totalLogs: db.auditLogs.length, oldestLogAt: oldest, purgedNow, allowedDays: [30, 90, 180, 365] };
   }
 
   const assertAssocManageAccess = (assocId, globalOnly = false) => {

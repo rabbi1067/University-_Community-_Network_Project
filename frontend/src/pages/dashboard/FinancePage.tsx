@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Check, Clock, Plus, Wallet, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api, readCached } from '../../lib/api';
@@ -78,7 +78,7 @@ export function FinancePage() {
   const approvedOut = entries
     .filter((e) => e.status === 'APPROVED' && kindOf(e) === 'EXPENSE')
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-  const pendingCount = entries.filter((e) => e.status === 'PENDING').length;
+  const pendingCount = entries.filter((e) => ['PENDING', 'SUBMITTED'].includes(String(e.status || '').toUpperCase())).length;
 
   const submitEntry = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -139,11 +139,11 @@ export function FinancePage() {
         </button>
       </div>
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard value={`৳${approvedIn.toLocaleString()}`} label="Approved Inflow" accent="from-emerald-500 to-teal-500" />
-        <KpiCard value={`৳${approvedOut.toLocaleString()}`} label="Approved Expenses" accent="from-rose-500 to-orange-500" />
-        <KpiCard value={`৳${(approvedIn - approvedOut).toLocaleString()}`} label="Net Balance" accent="from-cyan-500 to-sky-500" />
-        <KpiCard value={pendingCount} label="Pending Review" accent="from-amber-500 to-yellow-500" />
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard value={`৳${approvedIn.toLocaleString()}`} label="Approved Inflow" sub="donations & sponsors" icon={<ArrowDownLeft className="w-5 h-5" />} tone="emerald" />
+        <KpiCard value={`৳${approvedOut.toLocaleString()}`} label="Approved Expenses" sub="verified outflows" icon={<ArrowUpRight className="w-5 h-5" />} tone="rose" />
+        <KpiCard value={`৳${(approvedIn - approvedOut).toLocaleString()}`} label="Net Balance" sub="available fund" icon={<Wallet className="w-5 h-5" />} tone="sky" />
+        <KpiCard value={pendingCount} label="Pending Review" sub="maker-checker queue" icon={<Clock className="w-5 h-5" />} tone="amber" />
       </section>
 
       {loading ? (
@@ -182,7 +182,7 @@ export function FinancePage() {
                       <td className="py-3 px-3"><StatusPill status={e.status} /></td>
                       <td className="py-3 px-4">
                         <div className="flex justify-end gap-1.5">
-                          {canApprove && e.status === 'PENDING' ? (
+                          {canApprove && ['PENDING', 'SUBMITTED'].includes(String(e.status || '').toUpperCase()) ? (
                             <>
                               <IconBtn title="Approve" variant="primary" onClick={() => approve(e)}><Check className="w-3.5 h-3.5" /></IconBtn>
                               <IconBtn title="Reject" variant="danger" onClick={() => setRejectTarget(e)}><X className="w-3.5 h-3.5" /></IconBtn>
