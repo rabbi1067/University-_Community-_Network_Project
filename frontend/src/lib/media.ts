@@ -41,12 +41,34 @@ export function formatDateTime(raw?: string): string {
   const dt = new Date(raw);
   if (Number.isNaN(dt.getTime())) return String(raw);
   return dt.toLocaleString('en-US', {
+    timeZone: 'Asia/Dhaka',
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    hour12: true,
   });
+}
+
+export function formatDhakaTime12h(raw?: string | null): { date: string; time: string; full: string } {
+  if (!raw) return { date: '—', time: '', full: '—' };
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return { date: String(raw), time: '', full: String(raw) };
+  const date = dt.toLocaleDateString('en-US', {
+    timeZone: 'Asia/Dhaka',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const time = dt.toLocaleTimeString('en-US', {
+    timeZone: 'Asia/Dhaka',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
+  return { date, time, full: `${date} · ${time} BST` };
 }
 
 export function initials(name?: string): string {

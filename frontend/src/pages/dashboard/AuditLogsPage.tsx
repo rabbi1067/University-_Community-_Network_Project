@@ -1,16 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Clock, Download, ExternalLink, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  Clock,
+  Download,
+  ExternalLink,
+  Globe,
+  LogIn,
+  Monitor,
+  RefreshCw,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api, readCached } from '../../lib/api';
-import { formatDateTime, sortLatest } from '../../lib/media';
-import { EmptyState, PaginationBar, SkeletonTable, StatusPill } from '../../components/ui/UiPrimitives';
+import { api } from '../../lib/api';
+import { formatDhakaTime12h, sortLatest } from '../../lib/media';
+import { EmptyState, KpiCard, Modal, PaginationBar, SkeletonTable, StatusPill } from '../../components/ui/UiPrimitives';
 import type { AuditLogItem } from '../../lib/types';
 
 interface RetentionInfo {
   days: number;
   totalLogs: number;
+  loginsToday?: number;
+  changesToday?: number;
   oldestLogAt?: string | null;
   purgedNow?: number;
   allowedDays: number[];
@@ -23,9 +37,26 @@ const RETENTION_OPTIONS: Array<{ days: number; label: string }> = [
   { days: 365, label: '1 Year (365d)' },
 ];
 
+const ACTION_GROUPS = [
+  { value: 'ALL', label: 'All Actions' },
+  { value: 'AUTH', label: 'Logins & Auth' },
+  { value: 'EDITS', label: 'Edits & Roles' },
+  { value: 'APPROVALS', label: 'Approvals & Creates' },
+  { value: 'DANGER', label: 'Deletes & Blocks' },
+];
+
+const DATE_WINDOWS = [
+  { value: '0', label: 'All Time' },
+  { value: '1', label: 'Today (Dhaka)' },
+  { value: '7', label: 'Last 7 Days' },
+  { value: '30', label: 'Last 30 Days' },
+];
+
 function routeForLog(log: AuditLogItem): string {
+  if (log.targetRoute && log.targetRoute.startsWith('/dashboard')) return log.targetRoute;
   const t = `${log.resourceType || ''} ${log.action || ''}`.toUpperCase();
-  if (t.includes('AUTH') || t.includes('LOGIN')) return '/dashboard/users';
+  if (t.includes('AUDIT') || t.includes('RETENTION')) return '/dashboard/audit-logs';
+  if (t.includes('AUTH') || t.includes('LOGIN') || t.includes('LOGOUT')) return '/dashboard/users';
   if (t.includes('USER')) return '/dashboard/users';
   if (t.includes('MEMBER')) return '/dashboard/members';
   if (t.includes('FINANCE') || t.includes('DONATION') || t.includes('EXPENSE')) return '/dashboard/finance';
@@ -34,7 +65,38 @@ function routeForLog(log: AuditLogItem): string {
   if (t.includes('NOTICE')) return '/dashboard/notices';
   if (t.includes('BLOG')) return '/dashboard/blog';
   if (t.includes('EVENT') || t.includes('CAMPAIGN')) return '/dashboard/activities';
+  if (t.includes('BLOOD') || t.includes('HELP') || t.includes('VOLUNTEER')) return '/dashboard/support';
+  if (t.includes('CAREER') || t.includes('HOUSING') || t.includes('LOST') || t.includes('RESEARCH')) return '/dashboard/services';
+  if (t.includes('ALUMNI')) return '/dashboard/alumni';
   return '/dashboard';
+}
+
+function parseJsonObj(raw?: string): Record<string, any> | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildDiffRows(beforeRaw?: string, afterRaw?: string): Array<{ field: string; before: string; after: string; changed: boolean }> {
+  const b = parseJsonObj(beforeRaw) || {};
+  const a = parseJsonObj(afterRaw) || {};
+  const keys = Array.from(new Set([...Object.keys(b), ...Object.keys(a)]));
+  return keys.map((k) => {
+    const bv = b[k] !== undefined && b[k] !== null ? String(b[k]) : '—';
+    const av = a[k] !== undefined && a[k] !== null ? String(a[k]) : '—';
+    return { field: k, before: bv, after: av, changed: bv !== av };
+  });
+}
+
+function shortAgent(ua?: string): string {
+  if (!ua) return '—';
+  const browser = /Edg/i.test(ua) ? 'Edge' : /Chrome/i.test(ua) ? 'Chrome' : /Firefox/i.test(ua) ? 'Firefox' : /Safari/i.test(ua) ? 'Safari' : 'Browser';
+  const os = /Windows/i.test(ua) ? 'Windows' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Device';
+  return `${browser} · ${os}`;
 }
 
 export function AuditLogsPage() {
@@ -43,40 +105,47 @@ export function AuditLogsPage() {
   const navigate = useNavigate();
   const isSuper = hasRole('SUPER_ADMIN');
 
+  const [logs, setLogs] = useState<AuditLogItem[]>([]);
+  const [query, setQuery] = useState('');
+  const [debouncedQ, setDebouncedQ] = useState('');
+  const [category, setCategory] = useState('ALL');
+  const [actionGroup, setActionGroup] = useState('ALL');
+  const [daysWindow, setDaysWindow] = useState('0');
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [retention, setRetention] = useState<RetentionInfo | null>(null);
+  const [savingRetention, setSavingRetention] = useState(false);
+  const [detailLog, setDetailLog] = useState<AuditLogItem | null>(null);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQ(query.trim()), 260);
+    return () => window.clearTimeout(t);
+  }, [query]);
+
   const queryPath = useMemo(() => {
     const params = new URLSearchParams();
     if (associationId && associationId !== 'ALL') params.set('associationId', associationId);
+    if (debouncedQ) params.set('q', debouncedQ);
+    if (category !== 'ALL') params.set('category', category);
+    if (actionGroup !== 'ALL') params.set('actionGroup', actionGroup);
+    if (Number(daysWindow) > 0) params.set('days', daysWindow);
     params.set('limit', '300');
     return `/admin/audit-logs?${params.toString()}`;
-  }, [associationId]);
-
-  const [logs, setLogs] = useState<AuditLogItem[]>(() => {
-    const cached = readCached<AuditLogItem[] | { items?: AuditLogItem[] }>(queryPath);
-    if (!cached) return [];
-    const arr = Array.isArray(cached) ? cached : (cached?.items || []);
-    return sortLatest(arr, ['occurredAt', 'createdAt']);
-  });
-  const [category, setCategory] = useState('ALL');
-  const [query, setQuery] = useState('');
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(20);
-  const [loading, setLoading] = useState(logs.length === 0);
-  const [refreshing, setRefreshing] = useState(false);
-
-  // Super Admin rolling retention state
-  const [retention, setRetention] = useState<RetentionInfo | null>(() =>
-    readCached<RetentionInfo>('/admin/audit-logs/retention')
-  );
-  const [savingRetention, setSavingRetention] = useState(false);
+  }, [associationId, debouncedQ, category, actionGroup, daysWindow]);
 
   const loadLogs = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const res = await api.get<AuditLogItem[] | { items?: AuditLogItem[] }>(queryPath);
+      const res = await api.get<AuditLogItem[] | { items?: AuditLogItem[] }>(queryPath, {
+        headers: { 'Cache-Control': 'no-cache' },
+      });
       const arr = Array.isArray(res) ? res : (res?.items || []);
       setLogs(sortLatest(arr, ['occurredAt', 'createdAt']));
     } catch (err: any) {
-      if (isManual) showToast(err?.message || 'Could not load audit logs.', true);
+      showToast(err?.message || 'Could not load audit logs from database.', true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -86,21 +155,22 @@ export function AuditLogsPage() {
   const loadRetention = useCallback(async () => {
     if (!isSuper) return;
     try {
-      const info = await api.get<RetentionInfo>('/admin/audit-logs/retention');
+      const info = await api.get<RetentionInfo>('/admin/audit-logs/retention', {
+        headers: { 'Cache-Control': 'no-cache' },
+      });
       setRetention(info);
-    } catch { /* ignore */ }
-  }, [isSuper]);
+    } catch (err: any) {
+      showToast(err?.message || 'Could not read retention policy from database.', true);
+    }
+  }, [isSuper, showToast]);
 
   useEffect(() => {
-    const cached = readCached<AuditLogItem[] | { items?: AuditLogItem[] }>(queryPath);
-    if (cached) {
-      const arr = Array.isArray(cached) ? cached : (cached?.items || []);
-      setLogs(sortLatest(arr, ['occurredAt', 'createdAt']));
-      setLoading(false);
-    }
     loadLogs();
+  }, [loadLogs]);
+
+  useEffect(() => {
     loadRetention();
-  }, [queryPath, loadLogs, loadRetention]);
+  }, [loadRetention]);
 
   const handleRetentionChange = async (days: number) => {
     if (savingRetention || retention?.days === days) return;
@@ -109,50 +179,41 @@ export function AuditLogsPage() {
       const updated = await api.put<RetentionInfo>('/admin/audit-logs/retention', { days });
       setRetention(updated);
       showToast(
-        `Rolling retention set to ${days} days${updated.purgedNow ? ` (${updated.purgedNow} old logs purged)` : ''}.`
+        `Saved in database: ${days} days rolling retention${updated.purgedNow ? ` (${updated.purgedNow} expired logs removed)` : ''}.`
       );
-      loadLogs();
+      await loadLogs(true);
     } catch (err: any) {
-      showToast(err?.message || 'Failed to update retention policy.', true);
+      showToast(err?.message || 'Failed to save retention policy in database.', true);
     } finally {
       setSavingRetention(false);
     }
   };
 
   const categories = useMemo(() => {
-    const s = new Set<string>(['ALL']);
-    logs.forEach((l) => { if (l.resourceType) s.add(l.resourceType.toUpperCase()); });
-    return Array.from(s);
+    const base = new Set<string>(['ALL', 'AUTH', 'USER', 'MEMBERSHIP', 'FINANCE', 'ASSOCIATION', 'EVENT', 'CAMPAIGN', 'NOTICE', 'BLOG', 'COMMITTEE', 'AUDIT']);
+    logs.forEach((l) => { if (l.resourceType) base.add(l.resourceType.toUpperCase()); });
+    return Array.from(base);
   }, [logs]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return logs.filter((l) => {
-      const cOk = category === 'ALL' || String(l.resourceType || '').toUpperCase() === category;
-      const qOk =
-        !q ||
-        `${l.action} ${l.resourceType} ${l.actorName || ''} ${l.actorEmail || ''} ${l.actorRole || ''} ${l.targetName || ''} ${l.reason || ''} ${l.associationName || ''}`
-          .toLowerCase()
-          .includes(q);
-      return cOk && qOk;
-    });
-  }, [logs, category, query]);
+  useEffect(() => { setPage(0); }, [queryPath, pageSize]);
 
-  useEffect(() => { setPage(0); }, [category, query, pageSize]);
-
-  const visible = filtered.slice(page * pageSize, page * pageSize + pageSize);
+  const visible = logs.slice(page * pageSize, page * pageSize + pageSize);
 
   const exportCsv = () => {
-    const header = ['Time', 'Action', 'Resource', 'Actor', 'Email', 'Role', 'Association', 'Reason'];
-    const rows = filtered.map((l) => [
-      l.occurredAt || '',
+    const header = ['Dhaka Date & Time (12h)', 'Action', 'Resource', 'Actor', 'Email', 'Role', 'IP Address', 'Device', 'Target', 'Reason', 'Before', 'After'];
+    const rows = logs.map((l) => [
+      formatDhakaTime12h(l.occurredAt).full,
       l.action || '',
       l.resourceType || '',
       l.actorName || '',
       l.actorEmail || '',
       l.actorRole || '',
-      l.associationName || '',
+      l.ipAddress || '',
+      shortAgent(l.userAgent),
+      l.targetLabel || l.targetName || '',
       (l.reason || '').replaceAll('\n', ' '),
+      l.beforeData || '',
+      l.afterData || '',
     ]);
     const csv = [header, ...rows]
       .map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(','))
@@ -161,39 +222,88 @@ export function AuditLogsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ucn-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `ucn-forensic-audit-dhaka-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Audit logs exported as CSV.');
+    showToast('Forensic audit logs exported as CSV.');
   };
+
+  const loginsTodayCount = retention?.loginsToday ?? logs.filter((l) => {
+    const dt = new Date(l.occurredAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    return dt === today && (l.resourceType === 'AUTH' || l.action.includes('LOGIN'));
+  }).length;
+
+  const changesTodayCount = retention?.changesToday ?? logs.filter((l) => {
+    const dt = new Date(l.occurredAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    return dt === today && l.resourceType !== 'AUTH' && !l.action.includes('LOGIN');
+  }).length;
+
+  const detailDiff = detailLog ? buildDiffRows(detailLog.beforeData, detailLog.afterData) : [];
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--primary)] mb-1">
+            <ShieldCheck className="w-3.5 h-3.5" /> Forensic Security Trail · Asia/Dhaka (12h)
+          </span>
           <h1 className="font-display text-3xl font-bold">Audit &amp; Activity Logs</h1>
           <p className="text-sm text-[var(--muted)]">
-            Live database trail of sign-ins, registrations, approvals, finance actions, role changes, and deletions.
+            Live PostgreSQL log of every login, edit, IP address, before/after diff, and deep link in Bangladesh local time.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => loadLogs(true)}
+            onClick={() => { loadLogs(true); loadRetention(); }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--primary)] transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh DB
           </button>
           <button
             type="button"
             onClick={exportCsv}
-            disabled={!filtered.length}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold text-white accent-gradient disabled:opacity-40 hover:brightness-110 transition"
+            disabled={!logs.length}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold text-white accent-gradient disabled:opacity-40 hover:brightness-110 transition shadow-sm"
           >
             <Download className="w-4 h-4" /> Export CSV
           </button>
         </div>
       </div>
+
+      {/* Forensic KPI Cards */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard
+          value={retention?.totalLogs ?? logs.length}
+          label="Total Stored Logs"
+          sub="in PostgreSQL audit_logs"
+          icon={<Activity className="w-5 h-5" />}
+          tone="indigo"
+        />
+        <KpiCard
+          value={loginsTodayCount}
+          label="Logins Today"
+          sub="Dhaka local date"
+          icon={<LogIn className="w-5 h-5" />}
+          tone="emerald"
+        />
+        <KpiCard
+          value={changesTodayCount}
+          label="Changes Today"
+          sub="edits, roles & approvals"
+          icon={<ShieldCheck className="w-5 h-5" />}
+          tone="amber"
+        />
+        <KpiCard
+          value={`${retention?.days ?? 90}d`}
+          label="Retention Window"
+          sub="rolling auto-purge"
+          icon={<Clock className="w-5 h-5" />}
+          tone="rose"
+        />
+      </section>
 
       {/* Super Admin ONLY Rolling Retention Policy */}
       {isSuper && (
@@ -204,18 +314,15 @@ export function AuditLogsPage() {
             </span>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-extrabold text-[var(--ink)]">Auto-Retention Policy (Rolling Window)</h2>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[var(--primary-soft)] text-[var(--primary)]">
+                <h2 className="text-sm font-extrabold text-[var(--ink)]">Auto-Retention Policy (Database Rolling Window)</h2>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-700 text-white dark:bg-emerald-500/20 dark:text-emerald-300">
                   <ShieldCheck className="w-3 h-3" /> Super Admin Only
                 </span>
               </div>
-              <p className="text-xs text-[var(--muted)] mt-0.5">
-                Every day, logs older than the selected window are automatically deleted from the database, rolling forward continuously.
-                {retention ? (
-                  <>
-                    {' '}Stored: <strong className="text-[var(--ink)]">{retention.totalLogs}</strong> logs
-                    {retention.oldestLogAt ? ` · Oldest: ${formatDateTime(retention.oldestLogAt)}` : ''}.
-                  </>
+              <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
+                Stored in <code>site_settings.audit_retention_days</code>. Records older than the selected window are purged automatically every day (and immediately when changed).
+                {retention?.oldestLogAt ? (
+                  <> Oldest record: <strong className="text-[var(--ink)]">{formatDhakaTime12h(retention.oldestLogAt).full}</strong>.</>
                 ) : null}
               </p>
             </div>
@@ -243,97 +350,231 @@ export function AuditLogsPage() {
         </section>
       )}
 
-      {/* Search & Category Filter */}
-      <div className="glass-card rounded-2xl p-3 flex flex-col gap-3">
-        <div className="relative md:w-96">
+      {/* Search & Multi-Facet Filters */}
+      <div className="glass-card rounded-2xl p-3.5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.5fr_0.9fr_0.9fr_0.8fr] gap-3">
+        <div className="relative">
           <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search login, user email, action, actor, reason..."
+            placeholder="Search actor, email, IP, action, before/after..."
             className="w-full rounded-xl pl-9 pr-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-emerald-500/35"
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {categories.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCategory(c)}
-              className={`px-3 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${
-                category === c ? 'accent-gradient text-white' : 'bg-[var(--surface-alt)] text-[var(--muted)] hover:text-[var(--ink)]'
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          aria-label="Filter by resource"
+          className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
+        >
+          {categories.map((c) => <option key={c} value={c}>{c === 'ALL' ? 'All Resources' : c}</option>)}
+        </select>
+        <select
+          value={actionGroup}
+          onChange={(e) => setActionGroup(e.target.value)}
+          aria-label="Filter by action group"
+          className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
+        >
+          {ACTION_GROUPS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+        </select>
+        <select
+          value={daysWindow}
+          onChange={(e) => setDaysWindow(e.target.value)}
+          aria-label="Filter by time window"
+          className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
+        >
+          {DATE_WINDOWS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
+        </select>
       </div>
 
+      {/* Table */}
       {loading ? (
         <SkeletonTable rows={8} />
       ) : visible.length === 0 ? (
-        <EmptyState title="No matching activity logs" subtitle="New logins, registrations, and governance actions appear here in real time." />
+        <EmptyState
+          icon={<Activity className="w-5 h-5" />}
+          title="No matching activity logs"
+          subtitle="Try clearing filters or refresh from the database."
+        />
       ) : (
         <div className="glass-card rounded-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[var(--line)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] bg-[var(--surface-alt)]/60">
-                  <th className="py-3 px-4">Time</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Dhaka Time (12h)</th>
                   <th className="py-3 px-3">Action</th>
-                  <th className="py-3 px-3">Actor</th>
-                  <th className="py-3 px-3">Details / Reason</th>
-                  <th className="py-3 px-4 text-right">Open</th>
+                  <th className="py-3 px-3">Actor &amp; Role</th>
+                  <th className="py-3 px-3 whitespace-nowrap">IP / Device</th>
+                  <th className="py-3 px-3">Target / Diff</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Jump</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--line)]">
-                {visible.map((l) => (
-                  <tr key={l.id} className="hover:bg-[var(--surface-alt)]/40 transition-colors">
-                    <td className="py-3 px-4 text-xs text-[var(--muted)] whitespace-nowrap">{formatDateTime(l.occurredAt)}</td>
-                    <td className="py-3 px-3">
-                      <StatusPill
-                        status={
-                          /DELETE|BLOCK|REJECT|SUSPEND/.test(l.action)
-                            ? 'REJECTED'
-                            : /APPROVE|CREATE|VERIFY|LOGIN|REGISTER/.test(l.action)
-                            ? 'ACTIVE'
-                            : 'INFO'
-                        }
-                        label={l.action.replaceAll('_', ' ')}
-                      />
-                    </td>
-                    <td className="py-3 px-3 text-xs">
-                      <p className="font-bold text-[var(--ink)]">{l.actorName || l.actorEmail || 'System'}</p>
-                      <p className="text-[var(--muted)] truncate max-w-[200px]">
-                        {[l.actorRole, l.actorEmail || l.associationName].filter(Boolean).join(' · ') || '—'}
-                      </p>
-                    </td>
-                    <td className="py-3 px-3 text-xs max-w-xs">
-                      <p className="font-bold text-[var(--ink)] truncate">{l.targetName || l.resourceType}</p>
-                      {l.reason && <p className="text-[var(--muted)] line-clamp-2">{l.reason}</p>}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => navigate(l.targetRoute || routeForLog(l))}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-[var(--primary)] hover:bg-[var(--primary-soft)] transition"
-                      >
-                        View <ExternalLink className="w-3 h-3" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {visible.map((l) => {
+                  const dt = formatDhakaTime12h(l.occurredAt);
+                  const hasDiff = Boolean(l.beforeData || l.afterData);
+                  return (
+                    <tr
+                      key={l.id}
+                      onClick={() => setDetailLog(l)}
+                      className="hover:bg-[var(--primary-soft)]/35 cursor-pointer transition-colors"
+                    >
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <p className="text-xs font-extrabold text-[var(--ink)]">{dt.date}</p>
+                        <p className="text-[11px] font-semibold text-[var(--primary)]">{dt.time}</p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <StatusPill
+                          status={
+                            /DELETE|BLOCK|REJECT|SUSPEND|DEACTIVATE|REVOKE/.test(l.action)
+                              ? 'REJECTED'
+                              : /APPROVE|CREATE|VERIFY|LOGIN|REGISTER|ACTIVATE/.test(l.action)
+                              ? 'ACTIVE'
+                              : 'INFO'
+                          }
+                          label={l.action.replaceAll('_', ' ')}
+                        />
+                      </td>
+                      <td className="py-3 px-3 text-xs">
+                        <p className="font-extrabold text-[var(--ink)]">{l.actorName || l.actorEmail || 'System'}</p>
+                        <p className="text-[11px] text-[var(--muted)] truncate max-w-[190px]">
+                          {[l.actorRole, l.actorEmail].filter(Boolean).join(' · ') || l.associationName || '—'}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3 text-xs whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--surface-alt)] text-[var(--ink)]">
+                          <Globe className="w-3 h-3 text-[var(--muted)]" />
+                          {l.ipAddress || '—'}
+                        </span>
+                        <p className="text-[10.5px] text-[var(--muted)] mt-0.5">{shortAgent(l.userAgent)}</p>
+                      </td>
+                      <td className="py-3 px-3 text-xs max-w-[240px]">
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-bold text-[var(--ink)] truncate">{l.targetLabel || l.targetName || l.resourceType}</p>
+                          {hasDiff && (
+                            <span className="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase bg-[var(--info-soft)] text-[var(--info)] shrink-0">
+                              DIFF
+                            </span>
+                          )}
+                        </div>
+                        {l.reason && <p className="text-[11px] text-[var(--muted)] line-clamp-1">{l.reason}</p>}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => navigate(routeForLog(l))}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-[var(--primary)] bg-[var(--primary-soft)] hover:brightness-95 transition"
+                        >
+                          Open <ExternalLink className="w-3 h-3" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-      {filtered.length > 0 && (
-        <PaginationBar total={filtered.length} page={page} pageSize={pageSize} onPage={setPage} onSize={setPageSize} />
+      {logs.length > 0 && (
+        <PaginationBar total={logs.length} page={page} pageSize={pageSize} onPage={setPage} onSize={setPageSize} />
       )}
+
+      {/* Forensic Detail & Before/After Diff Modal */}
+      <Modal
+        open={Boolean(detailLog)}
+        onClose={() => setDetailLog(null)}
+        title="Forensic Activity Detail"
+        maxWidth="max-w-2xl"
+      >
+        {detailLog && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl p-3 bg-[var(--surface-alt)] space-y-1">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)]">Actor &amp; Role</p>
+                <p className="font-extrabold text-[var(--ink)]">{detailLog.actorName || 'System'}</p>
+                <p className="text-[var(--muted)]">{detailLog.actorEmail || '—'}</p>
+                <p className="font-bold text-[var(--primary)]">{detailLog.actorRole || 'USER'}</p>
+              </div>
+              <div className="rounded-xl p-3 bg-[var(--surface-alt)] space-y-1">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)]">Dhaka Local Time (12h)</p>
+                <p className="font-extrabold text-[var(--ink)]">{formatDhakaTime12h(detailLog.occurredAt).full}</p>
+                <p className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink)]">
+                  <Globe className="w-3 h-3" /> {detailLog.ipAddress || 'IP not recorded'}
+                </p>
+                <p className="inline-flex items-center gap-1 text-[var(--muted)]">
+                  <Monitor className="w-3 h-3" /> {shortAgent(detailLog.userAgent)}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl p-3.5 border border-[var(--line)] space-y-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusPill status={/DELETE|BLOCK|REJECT|SUSPEND/.test(detailLog.action) ? 'REJECTED' : 'ACTIVE'} label={detailLog.action.replaceAll('_', ' ')} />
+                <span className="font-bold text-[var(--muted)]">{detailLog.resourceType}</span>
+                {detailLog.associationName && <span className="text-[var(--primary)] font-bold">· {detailLog.associationName}</span>}
+              </div>
+              <p className="text-sm font-extrabold text-[var(--ink)]">{detailLog.targetLabel || detailLog.targetName || 'System Event'}</p>
+              {detailLog.reason && <p className="text-[var(--muted)] leading-relaxed">{detailLog.reason}</p>}
+            </div>
+
+            {/* Before -> After Diff Table */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">Before → After Changes</h3>
+              {detailDiff.length === 0 ? (
+                <div className="rounded-xl p-4 bg-[var(--surface-alt)] text-xs text-[var(--muted)] text-center">
+                  No field-level snapshot recorded for this legacy entry. New actions capture full before/after diffs automatically.
+                </div>
+              ) : (
+                <div className="rounded-xl border border-[var(--line)] overflow-hidden">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[var(--surface-alt)] text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--muted)]">
+                        <th className="py-2 px-3">Field</th>
+                        <th className="py-2 px-3">Before</th>
+                        <th className="py-2 px-3">After</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--line)]">
+                      {detailDiff.map((row) => (
+                        <tr key={row.field} className={row.changed ? 'bg-amber-500/[0.06]' : ''}>
+                          <td className="py-2 px-3 font-extrabold text-[var(--ink)]">{row.field}</td>
+                          <td className="py-2 px-3 font-mono text-[var(--danger)] break-all">{row.before}</td>
+                          <td className="py-2 px-3 font-mono text-[var(--primary)] font-bold break-all">{row.after}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--line)]">
+              <button
+                type="button"
+                onClick={() => setDetailLog(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--surface-alt)]"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const dest = routeForLog(detailLog);
+                  setDetailLog(null);
+                  navigate(dest);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white accent-gradient hover:brightness-110 transition"
+              >
+                Go to Edited Section <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

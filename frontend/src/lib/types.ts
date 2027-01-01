@@ -195,6 +195,7 @@ export interface AuditLogItem {
   action: string;
   resourceType: string;
   resourceId?: string;
+  targetLabel?: string;
   associationId?: string;
   associationName?: string;
   actorName?: string;
@@ -203,5 +204,9 @@ export interface AuditLogItem {
   targetName?: string;
   reason?: string;
   targetRoute?: string;
+  ipAddress?: string;
+  userAgent?: string;
+  beforeData?: string;
+  afterData?: string;
   occurredAt: string;
 }

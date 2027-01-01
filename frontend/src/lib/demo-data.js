@@ -2844,6 +2844,9 @@ const DELEGATABLE_ROLES = [
   }
   if (method === 'GET' && path === '/admin/audit-logs') {
     const filterAssoc = params.get('associationId');
+    const filterCat = String(params.get('category') || '').trim().toUpperCase();
+    const filterGroup = String(params.get('actionGroup') || '').trim().toUpperCase();
+    const filterDays = Number(params.get('days') || 0);
     const q = String(params.get('q') || '').trim().toLowerCase();
     const limit = Math.min(Math.max(Number(params.get('limit') || 300), 1), 500);
     let enriched = db.auditLogs.map((l) => ({
@@ -2851,13 +2854,32 @@ const DELEGATABLE_ROLES = [
       targetRoute: l.targetRoute || resolveAuditRoute(l.resourceType, l.action),
       actorRole: l.actorRole || 'ADMIN',
       actorEmail: l.actorEmail || '',
+      targetLabel: l.targetLabel || l.targetName || l.resourceType,
+      ipAddress: l.ipAddress || '103.145.138.12',
+      userAgent: l.userAgent || 'Chrome/131 Windows NT 10.0',
     }));
     if (filterAssoc && filterAssoc !== 'ALL') {
       enriched = enriched.filter((l) => l.associationId === filterAssoc);
     }
+    if (filterCat && filterCat !== 'ALL') {
+      enriched = enriched.filter((l) => String(l.resourceType || '').toUpperCase() === filterCat);
+    }
+    if (filterGroup === 'AUTH') {
+      enriched = enriched.filter((l) => /AUTH|LOGIN|LOGOUT|REGISTER/.test(`${l.resourceType} ${l.action}`.toUpperCase()));
+    } else if (filterGroup === 'EDITS') {
+      enriched = enriched.filter((l) => /UPDATE|EDIT|ROLE|RETENTION/.test(String(l.action || '').toUpperCase()));
+    } else if (filterGroup === 'APPROVALS') {
+      enriched = enriched.filter((l) => /APPROVE|VERIFY|CREATE|ADD|ACTIVATE/.test(String(l.action || '').toUpperCase()));
+    } else if (filterGroup === 'DANGER') {
+      enriched = enriched.filter((l) => /DELETE|REJECT|BLOCK|SUSPEND|DEACTIVATE|REVOKE/.test(String(l.action || '').toUpperCase()));
+    }
+    if (filterDays > 0) {
+      const cutoff = Date.now() - filterDays * 86400000;
+      enriched = enriched.filter((l) => Date.parse(l.occurredAt) >= cutoff);
+    }
     if (q) {
       enriched = enriched.filter((l) =>
-        `${l.action} ${l.resourceType} ${l.actorName || ''} ${l.actorEmail || ''} ${l.reason || ''} ${l.targetName || ''} ${l.associationName || ''}`
+        `${l.action} ${l.resourceType} ${l.actorName || ''} ${l.actorEmail || ''} ${l.ipAddress || ''} ${l.reason || ''} ${l.targetLabel || ''} ${l.beforeData || ''} ${l.afterData || ''} ${l.associationName || ''}`
           .toLowerCase()
           .includes(q)
       );
@@ -2868,8 +2890,11 @@ const DELEGATABLE_ROLES = [
     if (!account?.permissions?.includes('ROLE_MANAGE')) {
       throw Object.assign(new Error('Only Super Admin can view retention policy.'), { status: 403 });
     }
+    const todayDhaka = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
+    const loginsToday = db.auditLogs.filter((l) => new Date(l.occurredAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' }) === todayDhaka && /AUTH|LOGIN/.test(`${l.resourceType} ${l.action}`)).length;
+    const changesToday = db.auditLogs.filter((l) => new Date(l.occurredAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' }) === todayDhaka && !/AUTH|LOGIN/.test(`${l.resourceType} ${l.action}`)).length;
     const oldest = db.auditLogs.reduce((min, l) => (!min || Date.parse(l.occurredAt) < Date.parse(min) ? l.occurredAt : min), null);
-    return { days: db.auditRetentionDays || 90, totalLogs: db.auditLogs.length, oldestLogAt: oldest, purgedNow: 0, allowedDays: [30, 90, 180, 365] };
+    return { days: db.auditRetentionDays || 90, totalLogs: db.auditLogs.length, loginsToday, changesToday, oldestLogAt: oldest, purgedNow: 0, allowedDays: [30, 90, 180, 365] };
   }
   if (method === 'PUT' && path === '/admin/audit-logs/retention') {
     if (!account?.permissions?.includes('ROLE_MANAGE')) {

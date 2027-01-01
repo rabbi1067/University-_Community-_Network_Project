@@ -180,8 +180,14 @@ public class AuthController {
                 ? "Account created! Join request sent exclusively to " + routedAssocName + " Admin for verification."
                 : "Registration submitted. An administrator must approve your account before member access.";
 
-        auditLogger.log(user.getId(), DEFAULT_SEU_ID, routedAssocId, "USER_REGISTERED", "USER", user.getId(),
-                routedAssocName != null ? "Registered and routed to " + routedAssocName : "Student registration submitted");
+        auditLogger.logWithDiff(
+                user.getId(), DEFAULT_SEU_ID, routedAssocId,
+                "USER_REGISTERED", "USER", user.getId(),
+                req.displayName().trim(),
+                routedAssocName != null ? "Registered and routed to " + routedAssocName : "Student registration submitted",
+                null,
+                "{\"email\":\"" + safeJson(normalizedEmail) + "\",\"phone\":\"" + safeJson(normalizedPhone) + "\",\"division\":\"" + safeJson(routedAssocName != null ? routedAssocName : "") + "\"}"
+        );
 
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "userId", user.getId(),
@@ -254,8 +260,14 @@ public class AuthController {
                 .orElse("UNDER_REVIEW");
 
         String primaryRole = roles.stream().findFirst().orElse("STUDENT");
-        auditLogger.log(user.getId(), DEFAULT_SEU_ID, null, "LOGIN_SUCCESS", "AUTH", user.getId(),
-                "Signed in with role " + primaryRole);
+        auditLogger.logWithDiff(
+                user.getId(), DEFAULT_SEU_ID, null,
+                "LOGIN_SUCCESS", "AUTH", user.getId(),
+                user.getNormalizedEmail(),
+                "Signed in with role " + primaryRole,
+                null,
+                "{\"email\":\"" + safeJson(user.getNormalizedEmail()) + "\",\"role\":\"" + safeJson(primaryRole) + "\",\"method\":\"PASSWORD\"}"
+        );
 
         return Map.of(
                 "userId", user.getId(),
@@ -362,8 +374,14 @@ public class AuthController {
                 .map(StudentProfile::getVerificationStatus)
                 .orElse("UNDER_REVIEW");
 
-        auditLogger.log(user.getId(), DEFAULT_SEU_ID, null, "LOGIN_GOOGLE_SUCCESS", "AUTH", user.getId(),
-                "Signed in via Google OAuth");
+        auditLogger.logWithDiff(
+                user.getId(), DEFAULT_SEU_ID, null,
+                "LOGIN_GOOGLE_SUCCESS", "AUTH", user.getId(),
+                user.getNormalizedEmail(),
+                "Signed in via Google OAuth",
+                null,
+                "{\"email\":\"" + safeJson(user.getNormalizedEmail()) + "\",\"method\":\"GOOGLE_OAUTH\"}"
+        );
 
         return Map.of(
                 "userId", user.getId(),
@@ -395,8 +413,19 @@ public class AuthController {
         return json.substring(start, end);
     }
 
+    private String safeJson(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
+    }
+
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest httpRequest) {
+    public ResponseEntity<Void> logout(HttpServletRequest httpRequest, org.springframework.security.core.Authentication auth) {
+        if (auth != null && auth.getName() != null) {
+            try {
+                UUID uid = UUID.fromString(auth.getName());
+                auditLogger.logWithDiff(uid, DEFAULT_SEU_ID, null, "LOGOUT", "AUTH", uid, "Session", "User signed out", "{\"session\":\"active\"}", "{\"session\":\"revoked\"}");
+            } catch (Exception ignored) {}
+        }
         HttpSession session = httpRequest.getSession(false);
         if (session != null) {
             session.invalidate();

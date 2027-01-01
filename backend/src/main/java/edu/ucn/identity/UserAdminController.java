@@ -142,7 +142,9 @@ public class UserAdminController {
         UUID actorId = currentUserId(auth);
         boolean actorIsSuper = scopeAuth.hasPermission(actorId, "ROLE_MANAGE", null);
         assertNotProtectedUnlessSuper(actorIsSuper, userId);
-        return userService.adminUpdateUser(
+
+        String beforeJson = snapshotUserJson(userId);
+        UserManagementService.UserProfileDto updated = userService.adminUpdateUser(
                 actorId,
                 userId,
                 new UserManagementService.AdminUpdateUserCommand(
@@ -157,6 +159,15 @@ public class UserAdminController {
                         req.reason()
                 )
         );
+        String afterJson = snapshotUserJson(userId);
+        auditLogger.logWithDiff(
+                actorId, DEFAULT_SEU_ID, null,
+                "USER_UPDATED", "USER", userId,
+                updated.displayName() != null ? updated.displayName() : updated.email(),
+                req.reason() != null && !req.reason().isBlank() ? req.reason().trim() : "Admin updated user profile",
+                beforeJson, afterJson
+        );
+        return updated;
     }
 
     /**
@@ -179,6 +190,13 @@ public class UserAdminController {
             throw ApiException.forbidden("SUPER_ADMIN_ONLY", "Only Super Admin can appoint Central or Super Admin roles.");
         }
         assertNotProtectedUnlessSuper(actorIsSuper, userId);
+
+        String prevRole = jdbc.sql("""
+                SELECT r.code FROM role_assignments ra
+                JOIN roles r ON r.id = ra.role_id
+                WHERE ra.user_id = :u AND ra.revoked_at IS NULL
+                ORDER BY ra.granted_at DESC LIMIT 1
+                """).param("u", userId).query(String.class).optional().orElse("NONE");
 
         UUID roleId = jdbc.sql("SELECT id FROM roles WHERE code = :c")
                 .param("c", roleCode)
@@ -205,7 +223,14 @@ public class UserAdminController {
                 .param("actor", actorId)
                 .update();
 
-        auditLogger.log(actorId, DEFAULT_SEU_ID, req.associationId(), "USER_ROLE_CHANGED", "USER", userId, "Role set to " + roleCode);
+        auditLogger.logWithDiff(
+                actorId, DEFAULT_SEU_ID, req.associationId(),
+                "USER_ROLE_CHANGED", "USER", userId,
+                resolveUserLabel(userId),
+                "Role changed: " + prevRole + " -> " + roleCode,
+                "{\"role\":\"" + prevRole + "\"}",
+                "{\"role\":\"" + roleCode + "\"}"
+        );
         return ResponseEntity.ok(Map.of("userId", userId, "roleCode", roleCode));
     }
 
@@ -232,6 +257,9 @@ public class UserAdminController {
             default -> throw ApiException.badRequest("INVALID_ACTION", "Action must be activate, suspend, or block.");
         };
 
+        String prevStatus = jdbc.sql("SELECT status FROM users WHERE id = :u")
+                .param("u", userId).query(String.class).optional().orElse("UNKNOWN");
+
         int updated = jdbc.sql("UPDATE users SET status = :s, updated_at = now() WHERE id = :u")
                 .param("s", targetStatus)
                 .param("u", userId)
@@ -240,7 +268,13 @@ public class UserAdminController {
             throw ApiException.notFound("USER_NOT_FOUND", "User not found.");
         }
         String reason = req != null && req.reason() != null ? req.reason().trim() : targetStatus;
-        auditLogger.log(actorId, DEFAULT_SEU_ID, null, "USER_" + targetStatus, "USER", userId, reason);
+        auditLogger.logWithDiff(
+                actorId, DEFAULT_SEU_ID, null,
+                "USER_" + targetStatus, "USER", userId,
+                resolveUserLabel(userId), reason,
+                "{\"status\":\"" + prevStatus + "\"}",
+                "{\"status\":\"" + targetStatus + "\"}"
+        );
         return ResponseEntity.ok(Map.of("userId", userId, "status", targetStatus));
     }
 
@@ -260,6 +294,9 @@ public class UserAdminController {
         boolean actorIsSuper = scopeAuth.hasPermission(actorId, "ROLE_MANAGE", null);
         assertNotProtectedUnlessSuper(actorIsSuper, userId);
 
+        String beforeJson = snapshotUserJson(userId);
+        String label = resolveUserLabel(userId);
+
         jdbc.sql("UPDATE role_assignments SET revoked_at = now() WHERE user_id = :u AND revoked_at IS NULL")
                 .param("u", userId)
                 .update();
@@ -270,8 +307,49 @@ public class UserAdminController {
             throw ApiException.notFound("USER_NOT_FOUND", "User not found.");
         }
         String auditNote = (reason != null && !reason.isBlank()) ? reason.trim() : "Soft-deactivated by admin";
-        auditLogger.log(actorId, DEFAULT_SEU_ID, null, "USER_DELETED", "USER", userId, auditNote);
+        auditLogger.logWithDiff(
+                actorId, DEFAULT_SEU_ID, null,
+                "USER_DELETED", "USER", userId,
+                label, auditNote,
+                beforeJson, "{\"status\":\"DEACTIVATED\"}"
+        );
         return ResponseEntity.noContent().build();
+    }
+
+    private String resolveUserLabel(UUID userId) {
+        return jdbc.sql("""
+                SELECT COALESCE(sp.display_name, u.normalized_email)
+                FROM users u
+                LEFT JOIN student_profiles sp ON sp.user_id = u.id
+                WHERE u.id = :u
+                """).param("u", userId).query(String.class).optional().orElse(userId.toString());
+    }
+
+    private String snapshotUserJson(UUID userId) {
+        return jdbc.sql("""
+                SELECT u.normalized_email, u.status,
+                       COALESCE(sp.display_name, '') AS display_name,
+                       COALESCE(sp.phone, '') AS phone,
+                       COALESCE(sp.department_name, '') AS dept
+                FROM users u
+                LEFT JOIN student_profiles sp ON sp.user_id = u.id
+                WHERE u.id = :u
+                """)
+                .param("u", userId)
+                .query((rs, r) -> "{"
+                        + "\"email\":\"" + esc(rs.getString("normalized_email")) + "\","
+                        + "\"status\":\"" + esc(rs.getString("status")) + "\","
+                        + "\"name\":\"" + esc(rs.getString("display_name")) + "\","
+                        + "\"phone\":\"" + esc(rs.getString("phone")) + "\","
+                        + "\"department\":\"" + esc(rs.getString("dept")) + "\""
+                        + "}")
+                .optional()
+                .orElse(null);
+    }
+
+    private String esc(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ").replace("\r", " ");
     }
 
     private void assertNotProtectedUnlessSuper(boolean actorIsSuper, UUID targetUserId) {

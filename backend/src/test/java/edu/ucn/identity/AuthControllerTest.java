@@ -126,7 +126,7 @@ class AuthControllerTest {
         MockHttpSession session = new MockHttpSession();
         request.setSession(session);
 
-        var res = authController.logout(request);
+        var res = authController.logout(request, null);
 
         assertThat(res.getStatusCode().value()).isEqualTo(204);
         assertThat(session.isInvalid()).isTrue();
