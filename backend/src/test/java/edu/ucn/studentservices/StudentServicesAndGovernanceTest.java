@@ -3,6 +3,7 @@ package edu.ucn.studentservices;
 import edu.ucn.alumni.AlumniController;
 import edu.ucn.career.CareerController;
 import edu.ucn.community.CommunityController;
+import edu.ucn.governance.AuditRetentionScheduler;
 import edu.ucn.governance.GovernanceController;
 import edu.ucn.housing.HousingController;
 import edu.ucn.identity.ScopeAuthorization;
@@ -102,7 +103,7 @@ class StudentServicesAndGovernanceTest {
 
     @Test
     void governance_blocksSelfRoleEscalation() {
-        GovernanceController controller = new GovernanceController(jdbc, scopeAuth, auditLogger);
+        GovernanceController controller = new GovernanceController(jdbc, scopeAuth, auditLogger, mock(AuditRetentionScheduler.class));
         UUID adminId = UUID.randomUUID();
         var req = new GovernanceController.GrantRoleRequest(adminId, "SUPER_ADMIN", null);
         assertThatThrownBy(() -> controller.grantRole(req, auth(adminId)))
