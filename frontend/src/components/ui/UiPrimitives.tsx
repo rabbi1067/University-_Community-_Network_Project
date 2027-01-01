@@ -370,6 +370,7 @@ export function PaginationBar({
   onSize: (size: number) => void;
   sizes?: number[];
 }) {
+  if (total <= pageSize) return null;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(0, page), totalPages - 1);
   const from = total === 0 ? 0 : safePage * pageSize + 1;

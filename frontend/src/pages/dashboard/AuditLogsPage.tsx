@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Clock,
   Download,
-  ExternalLink,
   Globe,
   LogIn,
   Monitor,
@@ -31,23 +30,34 @@ interface RetentionInfo {
 }
 
 const RETENTION_OPTIONS: Array<{ days: number; label: string }> = [
-  { days: 30, label: '1 Month (30d)' },
-  { days: 90, label: '3 Months (90d)' },
-  { days: 180, label: '6 Months (180d)' },
-  { days: 365, label: '1 Year (365d)' },
+  { days: 30, label: '1 Month' },
+  { days: 90, label: '3 Months' },
+  { days: 180, label: '6 Months' },
+  { days: 365, label: '1 Year' },
+];
+
+const ROLE_TAGS = [
+  { value: 'ALL', label: 'All Roles' },
+  { value: 'SUPER_ADMIN', label: 'Super Admin' },
+  { value: 'CENTRAL_ADMIN', label: 'Central Admin' },
+  { value: 'ASSOCIATION_ADMIN', label: 'Assoc Admin' },
+  { value: 'TREASURER', label: 'Treasurer' },
+  { value: 'COMMITTEE_MEMBER', label: 'Committee' },
+  { value: 'STUDENT', label: 'Student' },
+  { value: 'ALUMNI', label: 'Alumni' },
 ];
 
 const ACTION_GROUPS = [
   { value: 'ALL', label: 'All Actions' },
   { value: 'AUTH', label: 'Logins & Auth' },
   { value: 'EDITS', label: 'Edits & Roles' },
-  { value: 'APPROVALS', label: 'Approvals & Creates' },
+  { value: 'APPROVALS', label: 'Approvals' },
   { value: 'DANGER', label: 'Deletes & Blocks' },
 ];
 
 const DATE_WINDOWS = [
   { value: '0', label: 'All Time' },
-  { value: '1', label: 'Today (Dhaka)' },
+  { value: '1', label: 'Today' },
   { value: '7', label: 'Last 7 Days' },
   { value: '30', label: 'Last 30 Days' },
 ];
@@ -92,11 +102,28 @@ function buildDiffRows(beforeRaw?: string, afterRaw?: string): Array<{ field: st
   });
 }
 
+function summarizeDiff(beforeRaw?: string, afterRaw?: string): { text: string; isNew: boolean } | null {
+  const rows = buildDiffRows(beforeRaw, afterRaw).filter((r) => r.changed);
+  if (!rows.length) return null;
+  const first = rows[0];
+  const hasBefore = Boolean(beforeRaw && parseJsonObj(beforeRaw));
+  if (!hasBefore) {
+    return { text: `${first.field}: ${first.after}${rows.length > 1 ? ` +${rows.length - 1}` : ''}`, isNew: true };
+  }
+  return { text: `${first.field}: ${first.before} → ${first.after}${rows.length > 1 ? ` +${rows.length - 1}` : ''}`, isNew: false };
+}
+
 function shortAgent(ua?: string): string {
   if (!ua) return '—';
   const browser = /Edg/i.test(ua) ? 'Edge' : /Chrome/i.test(ua) ? 'Chrome' : /Firefox/i.test(ua) ? 'Firefox' : /Safari/i.test(ua) ? 'Safari' : 'Browser';
   const os = /Windows/i.test(ua) ? 'Windows' : /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Device';
   return `${browser} · ${os}`;
+}
+
+function statusKind(action: string): 'REJECTED' | 'ACTIVE' | 'INFO' {
+  if (/DELETE|BLOCK|REJECT|SUSPEND|DEACTIVATE|REVOKE/.test(action)) return 'REJECTED';
+  if (/APPROVE|CREATE|VERIFY|LOGIN|REGISTER|ACTIVATE/.test(action)) return 'ACTIVE';
+  return 'INFO';
 }
 
 export function AuditLogsPage() {
@@ -107,7 +134,7 @@ export function AuditLogsPage() {
 
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [query, setQuery] = useState('');
-  const [debouncedQ, setDebouncedQ] = useState('');
+  const [roleTag, setRoleTag] = useState('ALL');
   const [category, setCategory] = useState('ALL');
   const [actionGroup, setActionGroup] = useState('ALL');
   const [daysWindow, setDaysWindow] = useState('0');
@@ -120,21 +147,15 @@ export function AuditLogsPage() {
   const [savingRetention, setSavingRetention] = useState(false);
   const [detailLog, setDetailLog] = useState<AuditLogItem | null>(null);
 
-  useEffect(() => {
-    const t = window.setTimeout(() => setDebouncedQ(query.trim()), 260);
-    return () => window.clearTimeout(t);
-  }, [query]);
-
   const queryPath = useMemo(() => {
     const params = new URLSearchParams();
     if (associationId && associationId !== 'ALL') params.set('associationId', associationId);
-    if (debouncedQ) params.set('q', debouncedQ);
     if (category !== 'ALL') params.set('category', category);
     if (actionGroup !== 'ALL') params.set('actionGroup', actionGroup);
     if (Number(daysWindow) > 0) params.set('days', daysWindow);
     params.set('limit', '300');
     return `/admin/audit-logs?${params.toString()}`;
-  }, [associationId, debouncedQ, category, actionGroup, daysWindow]);
+  }, [associationId, category, actionGroup, daysWindow]);
 
   const loadLogs = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
@@ -145,7 +166,7 @@ export function AuditLogsPage() {
       const arr = Array.isArray(res) ? res : (res?.items || []);
       setLogs(sortLatest(arr, ['occurredAt', 'createdAt']));
     } catch (err: any) {
-      showToast(err?.message || 'Could not load audit logs from database.', true);
+      showToast(err?.message || 'Could not load audit logs.', true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -160,30 +181,35 @@ export function AuditLogsPage() {
       });
       setRetention(info);
     } catch (err: any) {
-      showToast(err?.message || 'Could not read retention policy from database.', true);
+      showToast(err?.message || 'Could not read retention policy.', true);
     }
   }, [isSuper, showToast]);
 
-  useEffect(() => {
-    loadLogs();
-  }, [loadLogs]);
+  useEffect(() => { loadLogs(); }, [loadLogs]);
+  useEffect(() => { loadRetention(); }, [loadRetention]);
 
-  useEffect(() => {
-    loadRetention();
-  }, [loadRetention]);
-
+  // Optimistic instant update persisted directly to PostgreSQL site_settings
   const handleRetentionChange = async (days: number) => {
     if (savingRetention || retention?.days === days) return;
+    const prev = retention;
+    setRetention((cur) => ({
+      days,
+      totalLogs: cur?.totalLogs ?? logs.length,
+      loginsToday: cur?.loginsToday,
+      changesToday: cur?.changesToday,
+      oldestLogAt: cur?.oldestLogAt ?? null,
+      purgedNow: 0,
+      allowedDays: [30, 90, 180, 365],
+    }));
     setSavingRetention(true);
     try {
       const updated = await api.put<RetentionInfo>('/admin/audit-logs/retention', { days });
       setRetention(updated);
-      showToast(
-        `Saved in database: ${days} days rolling retention${updated.purgedNow ? ` (${updated.purgedNow} expired logs removed)` : ''}.`
-      );
-      await loadLogs(true);
+      showToast(`Retention updated to ${days} days${updated.purgedNow ? ` (${updated.purgedNow} expired purged)` : ''}.`);
+      loadLogs();
     } catch (err: any) {
-      showToast(err?.message || 'Failed to save retention policy in database.', true);
+      setRetention(prev);
+      showToast(err?.message || 'Failed to update retention policy.', true);
     } finally {
       setSavingRetention(false);
     }
@@ -195,13 +221,25 @@ export function AuditLogsPage() {
     return Array.from(base);
   }, [logs]);
 
-  useEffect(() => { setPage(0); }, [queryPath, pageSize]);
+  // Instant live search + role tag filter
+  const filteredLogs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return logs.filter((l) => {
+      if (roleTag !== 'ALL' && String(l.actorRole || '').toUpperCase() !== roleTag) return false;
+      if (!q) return true;
+      return `${l.action} ${l.resourceType} ${l.actorName || ''} ${l.actorEmail || ''} ${l.actorRole || ''} ${l.ipAddress || ''} ${l.reason || ''} ${l.targetLabel || ''} ${l.targetName || ''} ${l.beforeData || ''} ${l.afterData || ''} ${l.associationName || ''}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [logs, query, roleTag]);
 
-  const visible = logs.slice(page * pageSize, page * pageSize + pageSize);
+  useEffect(() => { setPage(0); }, [query, roleTag, category, actionGroup, daysWindow, pageSize]);
+
+  const visible = filteredLogs.slice(page * pageSize, page * pageSize + pageSize);
 
   const exportCsv = () => {
-    const header = ['Dhaka Date & Time (12h)', 'Action', 'Resource', 'Actor', 'Email', 'Role', 'IP Address', 'Device', 'Target', 'Reason', 'Before', 'After'];
-    const rows = logs.map((l) => [
+    const header = ['Dhaka Time (12h)', 'Action', 'Resource', 'Actor', 'Email', 'Role', 'IP Address', 'Device', 'Target', 'Reason', 'Before', 'After'];
+    const rows = filteredLogs.map((l) => [
       formatDhakaTime12h(l.occurredAt).full,
       l.action || '',
       l.resourceType || '',
@@ -222,125 +260,88 @@ export function AuditLogsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `ucn-forensic-audit-dhaka-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `ucn-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Forensic audit logs exported as CSV.');
+    showToast(`Exported ${filteredLogs.length} log(s) to CSV.`);
   };
 
+  const todayDhaka = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
   const loginsTodayCount = retention?.loginsToday ?? logs.filter((l) => {
     const dt = new Date(l.occurredAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
-    return dt === today && (l.resourceType === 'AUTH' || l.action.includes('LOGIN'));
+    return dt === todayDhaka && (l.resourceType === 'AUTH' || l.action.includes('LOGIN'));
   }).length;
 
   const changesTodayCount = retention?.changesToday ?? logs.filter((l) => {
     const dt = new Date(l.occurredAt).toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dhaka' });
-    return dt === today && l.resourceType !== 'AUTH' && !l.action.includes('LOGIN');
+    return dt === todayDhaka && l.resourceType !== 'AUTH' && !l.action.includes('LOGIN');
   }).length;
 
   const detailDiff = detailLog ? buildDiffRows(detailLog.beforeData, detailLog.afterData) : [];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-[var(--primary)] mb-1">
-            <ShieldCheck className="w-3.5 h-3.5" /> Forensic Security Trail · Asia/Dhaka (12h)
-          </span>
-          <h1 className="font-display text-3xl font-bold">Audit &amp; Activity Logs</h1>
-          <p className="text-sm text-[var(--muted)]">
-            Live PostgreSQL log of every login, edit, IP address, before/after diff, and deep link in Bangladesh local time.
-          </p>
-        </div>
+    <div className="space-y-4">
+      {/* Header — clean, zero AI filler */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink)]">Audit &amp; Activity Logs</h1>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => { loadLogs(true); loadRetention(); }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--primary)] transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--primary)] transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh DB
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
           </button>
           <button
             type="button"
             onClick={exportCsv}
-            disabled={!logs.length}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold text-white accent-gradient disabled:opacity-40 hover:brightness-110 transition shadow-sm"
+            disabled={!filteredLogs.length}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white accent-gradient disabled:opacity-40 hover:brightness-110 transition shadow-sm"
           >
             <Download className="w-4 h-4" /> Export CSV
           </button>
         </div>
       </div>
 
-      {/* Forensic KPI Cards */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <KpiCard
-          value={retention?.totalLogs ?? logs.length}
-          label="Total Stored Logs"
-          sub="in PostgreSQL audit_logs"
-          icon={<Activity className="w-5 h-5" />}
-          tone="indigo"
-        />
-        <KpiCard
-          value={loginsTodayCount}
-          label="Logins Today"
-          sub="Dhaka local date"
-          icon={<LogIn className="w-5 h-5" />}
-          tone="emerald"
-        />
-        <KpiCard
-          value={changesTodayCount}
-          label="Changes Today"
-          sub="edits, roles & approvals"
-          icon={<ShieldCheck className="w-5 h-5" />}
-          tone="amber"
-        />
-        <KpiCard
-          value={`${retention?.days ?? 90}d`}
-          label="Retention Window"
-          sub="rolling auto-purge"
-          icon={<Clock className="w-5 h-5" />}
-          tone="rose"
-        />
+      {/* KPI Row */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <KpiCard value={retention?.totalLogs ?? logs.length} label="Total Logs" icon={<Activity className="w-5 h-5" />} tone="indigo" />
+        <KpiCard value={loginsTodayCount} label="Logins Today" icon={<LogIn className="w-5 h-5" />} tone="emerald" />
+        <KpiCard value={changesTodayCount} label="Changes Today" icon={<ShieldCheck className="w-5 h-5" />} tone="amber" />
+        <KpiCard value={`${retention?.days ?? 90}d`} label="Retention" icon={<Clock className="w-5 h-5" />} tone="rose" />
       </section>
 
-      {/* Super Admin ONLY Rolling Retention Policy */}
+      {/* Super Admin Auto-Retention (minimal, instant optimistic UX backed by DB) */}
       {isSuper && (
-        <section className="glass-card rounded-2xl p-4 border-l-4 border-l-[var(--primary)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <span className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] grid place-items-center shrink-0">
-              <Clock className="w-5 h-5" />
+        <section className="glass-card rounded-2xl px-4 py-3 border-l-4 border-l-[var(--primary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] grid place-items-center shrink-0">
+              <Clock className="w-4 h-4" />
             </span>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm font-extrabold text-[var(--ink)]">Auto-Retention Policy (Database Rolling Window)</h2>
+                <h2 className="text-sm font-extrabold text-[var(--ink)]">Auto-Retention</h2>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-700 text-white dark:bg-emerald-500/20 dark:text-emerald-300">
-                  <ShieldCheck className="w-3 h-3" /> Super Admin Only
+                  <ShieldCheck className="w-3 h-3" /> Super Admin
                 </span>
               </div>
-              <p className="text-xs text-[var(--muted)] mt-0.5 leading-relaxed">
-                Stored in <code>site_settings.audit_retention_days</code>. Records older than the selected window are purged automatically every day (and immediately when changed).
-                {retention?.oldestLogAt ? (
-                  <> Oldest record: <strong className="text-[var(--ink)]">{formatDhakaTime12h(retention.oldestLogAt).full}</strong>.</>
-                ) : null}
+              <p className="text-xs font-semibold text-[var(--muted)] truncate">
+                {retention?.oldestLogAt ? formatDhakaTime12h(retention.oldestLogAt).full : 'No logs yet'}
               </p>
             </div>
           </div>
-          <div className="inline-flex flex-wrap items-center gap-1.5 rounded-xl p-1 bg-[var(--surface-alt)] border border-[var(--line)] shrink-0">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl p-1 bg-[var(--surface-alt)] border border-[var(--line)] shrink-0">
             {RETENTION_OPTIONS.map((opt) => {
               const active = (retention?.days ?? 90) === opt.days;
               return (
                 <button
                   key={opt.days}
                   type="button"
-                  disabled={savingRetention}
+                  disabled={savingRetention && !active}
                   onClick={() => handleRetentionChange(opt.days)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-extrabold whitespace-nowrap transition ${
-                    active
-                      ? 'accent-gradient text-white shadow-sm'
-                      : 'text-[var(--muted)] hover:text-[var(--ink)]'
-                  } disabled:opacity-50`}
+                    active ? 'accent-gradient text-white shadow-sm' : 'text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
                 >
                   {opt.label}
                 </button>
@@ -350,160 +351,190 @@ export function AuditLogsPage() {
         </section>
       )}
 
-      {/* Search & Multi-Facet Filters */}
-      <div className="glass-card rounded-2xl p-3.5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.5fr_0.9fr_0.9fr_0.8fr] gap-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search actor, email, IP, action, before/after..."
-            className="w-full rounded-xl pl-9 pr-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-emerald-500/35"
-          />
+      {/* Live Search + Filters + Role Tags */}
+      <div className="glass-card rounded-2xl p-3 space-y-2.5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.6fr_0.85fr_0.85fr_0.75fr] gap-2.5">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Live search actor, email, IP, action, before/after..."
+              className="w-full rounded-xl pl-9 pr-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-emerald-500/35"
+            />
+          </div>
+          <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by resource" className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]">
+            {categories.map((c) => <option key={c} value={c}>{c === 'ALL' ? 'All Resources' : c}</option>)}
+          </select>
+          <select value={actionGroup} onChange={(e) => setActionGroup(e.target.value)} aria-label="Filter by action group" className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]">
+            {ACTION_GROUPS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
+          </select>
+          <select value={daysWindow} onChange={(e) => setDaysWindow(e.target.value)} aria-label="Filter by date window" className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]">
+            {DATE_WINDOWS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
+          </select>
         </div>
-        <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          aria-label="Filter by resource"
-          className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
-        >
-          {categories.map((c) => <option key={c} value={c}>{c === 'ALL' ? 'All Resources' : c}</option>)}
-        </select>
-        <select
-          value={actionGroup}
-          onChange={(e) => setActionGroup(e.target.value)}
-          aria-label="Filter by action group"
-          className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
-        >
-          {ACTION_GROUPS.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
-        </select>
-        <select
-          value={daysWindow}
-          onChange={(e) => setDaysWindow(e.target.value)}
-          aria-label="Filter by time window"
-          className="rounded-xl px-3 py-2 text-xs font-bold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
-        >
-          {DATE_WINDOWS.map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
-        </select>
+
+        {/* Clickable role tags */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+          {ROLE_TAGS.map((tag) => {
+            const active = roleTag === tag.value;
+            return (
+              <button
+                key={tag.value}
+                type="button"
+                onClick={() => setRoleTag(tag.value)}
+                className={`px-3 py-1 rounded-full text-[11px] font-extrabold whitespace-nowrap border transition ${
+                  active
+                    ? 'accent-gradient text-white border-transparent shadow-sm'
+                    : 'bg-[var(--surface-alt)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]'
+                }`}
+              >
+                {tag.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Table */}
+      {/* Results */}
       {loading ? (
-        <SkeletonTable rows={8} />
+        <SkeletonTable rows={6} />
       ) : visible.length === 0 ? (
         <EmptyState
           icon={<Activity className="w-5 h-5" />}
           title="No matching activity logs"
-          subtitle="Try clearing filters or refresh from the database."
+          subtitle="Adjust search or role filters to view records."
         />
       ) : (
-        <div className="glass-card rounded-2xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[var(--line)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] bg-[var(--surface-alt)]/60">
-                  <th className="py-3 px-4 whitespace-nowrap">Dhaka Time (12h)</th>
-                  <th className="py-3 px-3">Action</th>
-                  <th className="py-3 px-3">Actor &amp; Role</th>
-                  <th className="py-3 px-3 whitespace-nowrap">IP / Device</th>
-                  <th className="py-3 px-3">Target / Diff</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Jump</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--line)]">
-                {visible.map((l) => {
-                  const dt = formatDhakaTime12h(l.occurredAt);
-                  const hasDiff = Boolean(l.beforeData || l.afterData);
-                  return (
-                    <tr
-                      key={l.id}
-                      onClick={() => setDetailLog(l)}
-                      className="hover:bg-[var(--primary-soft)]/35 cursor-pointer transition-colors"
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <p className="text-xs font-extrabold text-[var(--ink)]">{dt.date}</p>
-                        <p className="text-[11px] font-semibold text-[var(--primary)]">{dt.time}</p>
-                      </td>
-                      <td className="py-3 px-3">
-                        <StatusPill
-                          status={
-                            /DELETE|BLOCK|REJECT|SUSPEND|DEACTIVATE|REVOKE/.test(l.action)
-                              ? 'REJECTED'
-                              : /APPROVE|CREATE|VERIFY|LOGIN|REGISTER|ACTIVATE/.test(l.action)
-                              ? 'ACTIVE'
-                              : 'INFO'
-                          }
-                          label={l.action.replaceAll('_', ' ')}
-                        />
-                      </td>
-                      <td className="py-3 px-3 text-xs">
-                        <p className="font-extrabold text-[var(--ink)]">{l.actorName || l.actorEmail || 'System'}</p>
-                        <p className="text-[11px] text-[var(--muted)] truncate max-w-[190px]">
-                          {[l.actorRole, l.actorEmail].filter(Boolean).join(' · ') || l.associationName || '—'}
-                        </p>
-                      </td>
-                      <td className="py-3 px-3 text-xs whitespace-nowrap">
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--surface-alt)] text-[var(--ink)]">
-                          <Globe className="w-3 h-3 text-[var(--muted)]" />
-                          {l.ipAddress || '—'}
-                        </span>
-                        <p className="text-[10.5px] text-[var(--muted)] mt-0.5">{shortAgent(l.userAgent)}</p>
-                      </td>
-                      <td className="py-3 px-3 text-xs max-w-[240px]">
-                        <div className="flex items-center gap-1.5">
+        <>
+          {/* Desktop Table (no Open/Jump button; row click opens full detail & jump) */}
+          <div className="hidden md:block glass-card rounded-2xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--line)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] bg-[var(--surface-alt)]/60">
+                    <th className="py-3 px-4 whitespace-nowrap">Dhaka Time (12h)</th>
+                    <th className="py-3 px-3">Action</th>
+                    <th className="py-3 px-3">Actor &amp; Role</th>
+                    <th className="py-3 px-3 whitespace-nowrap">IP / Device</th>
+                    <th className="py-3 px-3">Target</th>
+                    <th className="py-3 px-4">Before → After</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {visible.map((l) => {
+                    const dt = formatDhakaTime12h(l.occurredAt);
+                    const diffSum = summarizeDiff(l.beforeData, l.afterData);
+                    return (
+                      <tr
+                        key={l.id}
+                        onClick={() => setDetailLog(l)}
+                        className="hover:bg-[var(--primary-soft)]/35 cursor-pointer transition-colors"
+                      >
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <p className="text-xs font-extrabold text-[var(--ink)]">{dt.date}</p>
+                          <p className="text-[11px] font-semibold text-[var(--primary)]">{dt.time}</p>
+                        </td>
+                        <td className="py-3 px-3">
+                          <StatusPill status={statusKind(l.action)} label={l.action.replaceAll('_', ' ')} />
+                        </td>
+                        <td className="py-3 px-3 text-xs">
+                          <p className="font-extrabold text-[var(--ink)]">{l.actorName || l.actorEmail || 'System'}</p>
+                          <p className="text-[11px] text-[var(--muted)] truncate max-w-[190px]">
+                            {[l.actorRole, l.actorEmail].filter(Boolean).join(' · ') || l.associationName || '—'}
+                          </p>
+                        </td>
+                        <td className="py-3 px-3 text-xs whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--surface-alt)] text-[var(--ink)]">
+                            <Globe className="w-3 h-3 text-[var(--muted)]" />
+                            {l.ipAddress || '—'}
+                          </span>
+                          <p className="text-[10.5px] text-[var(--muted)] mt-0.5">{shortAgent(l.userAgent)}</p>
+                        </td>
+                        <td className="py-3 px-3 text-xs max-w-[200px]">
                           <p className="font-bold text-[var(--ink)] truncate">{l.targetLabel || l.targetName || l.resourceType}</p>
-                          {hasDiff && (
-                            <span className="px-1.5 py-0.5 rounded text-[9.5px] font-extrabold uppercase bg-[var(--info-soft)] text-[var(--info)] shrink-0">
-                              DIFF
+                          {l.reason && <p className="text-[11px] text-[var(--muted)] line-clamp-1">{l.reason}</p>}
+                        </td>
+                        <td className="py-3 px-4 text-xs max-w-[230px]">
+                          {diffSum ? (
+                            <span
+                              className={`inline-block font-mono text-[11px] font-bold px-2 py-1 rounded-lg truncate max-w-full ${
+                                diffSum.isNew
+                                  ? 'bg-[var(--primary-soft)] text-[var(--primary)]'
+                                  : 'bg-[var(--warn-soft)] text-[var(--warn)]'
+                              }`}
+                            >
+                              {diffSum.text}
                             </span>
+                          ) : (
+                            <span className="text-[var(--muted)]">—</span>
                           )}
-                        </div>
-                        {l.reason && <p className="text-[11px] text-[var(--muted)] line-clamp-1">{l.reason}</p>}
-                      </td>
-                      <td className="py-3 px-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => navigate(routeForLog(l))}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-[var(--primary)] bg-[var(--primary-soft)] hover:brightness-95 transition"
-                        >
-                          Open <ExternalLink className="w-3 h-3" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+
+          {/* Mobile Card Layout */}
+          <div className="md:hidden space-y-2.5">
+            {visible.map((l) => {
+              const dt = formatDhakaTime12h(l.occurredAt);
+              const diffSum = summarizeDiff(l.beforeData, l.afterData);
+              return (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => setDetailLog(l)}
+                  className="w-full text-left glass-card rounded-2xl p-3.5 space-y-2 hover:border-[var(--primary)] transition"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusPill status={statusKind(l.action)} label={l.action.replaceAll('_', ' ')} />
+                    <span className="text-[11px] font-bold text-[var(--primary)] whitespace-nowrap">{dt.time}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-extrabold text-[var(--ink)] truncate">{l.actorName || l.actorEmail || 'System'}</span>
+                    <span className="text-[10.5px] font-semibold text-[var(--muted)] shrink-0">{dt.date}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--muted)]">
+                    <span className="font-bold">{l.actorRole || 'USER'}</span>
+                    <span className="font-mono px-1.5 py-0.5 rounded bg-[var(--surface-alt)] text-[var(--ink)]">{l.ipAddress || '—'}</span>
+                    <span>{shortAgent(l.userAgent)}</span>
+                  </div>
+                  {diffSum && (
+                    <div className={`font-mono text-[10.5px] font-bold px-2 py-1 rounded-lg truncate ${diffSum.isNew ? 'bg-[var(--primary-soft)] text-[var(--primary)]' : 'bg-[var(--warn-soft)] text-[var(--warn)]'}`}>
+                      {diffSum.text}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
 
-      {logs.length > 0 && (
-        <PaginationBar total={logs.length} page={page} pageSize={pageSize} onPage={setPage} onSize={setPageSize} />
-      )}
+      {/* Hidden automatically when total <= pageSize */}
+      <PaginationBar total={filteredLogs.length} page={page} pageSize={pageSize} onPage={setPage} onSize={setPageSize} />
 
       {/* Forensic Detail & Before/After Diff Modal */}
-      <Modal
-        open={Boolean(detailLog)}
-        onClose={() => setDetailLog(null)}
-        title="Forensic Activity Detail"
-        maxWidth="max-w-2xl"
-      >
+      <Modal open={Boolean(detailLog)} onClose={() => setDetailLog(null)} title="Activity Detail" maxWidth="max-w-2xl">
         {detailLog && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl p-3 bg-[var(--surface-alt)] space-y-1">
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)]">Actor &amp; Role</p>
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)]">Actor</p>
                 <p className="font-extrabold text-[var(--ink)]">{detailLog.actorName || 'System'}</p>
                 <p className="text-[var(--muted)]">{detailLog.actorEmail || '—'}</p>
                 <p className="font-bold text-[var(--primary)]">{detailLog.actorRole || 'USER'}</p>
               </div>
               <div className="rounded-xl p-3 bg-[var(--surface-alt)] space-y-1">
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)]">Dhaka Local Time (12h)</p>
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--muted)]">Time &amp; Device</p>
                 <p className="font-extrabold text-[var(--ink)]">{formatDhakaTime12h(detailLog.occurredAt).full}</p>
                 <p className="inline-flex items-center gap-1 font-mono text-[11px] text-[var(--ink)]">
-                  <Globe className="w-3 h-3" /> {detailLog.ipAddress || 'IP not recorded'}
+                  <Globe className="w-3 h-3" /> {detailLog.ipAddress || '—'}
                 </p>
                 <p className="inline-flex items-center gap-1 text-[var(--muted)]">
                   <Monitor className="w-3 h-3" /> {shortAgent(detailLog.userAgent)}
@@ -513,20 +544,19 @@ export function AuditLogsPage() {
 
             <div className="rounded-xl p-3.5 border border-[var(--line)] space-y-1.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <StatusPill status={/DELETE|BLOCK|REJECT|SUSPEND/.test(detailLog.action) ? 'REJECTED' : 'ACTIVE'} label={detailLog.action.replaceAll('_', ' ')} />
+                <StatusPill status={statusKind(detailLog.action)} label={detailLog.action.replaceAll('_', ' ')} />
                 <span className="font-bold text-[var(--muted)]">{detailLog.resourceType}</span>
                 {detailLog.associationName && <span className="text-[var(--primary)] font-bold">· {detailLog.associationName}</span>}
               </div>
               <p className="text-sm font-extrabold text-[var(--ink)]">{detailLog.targetLabel || detailLog.targetName || 'System Event'}</p>
-              {detailLog.reason && <p className="text-[var(--muted)] leading-relaxed">{detailLog.reason}</p>}
+              {detailLog.reason && <p className="text-[var(--muted)]">{detailLog.reason}</p>}
             </div>
 
-            {/* Before -> After Diff Table */}
             <div className="space-y-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">Before → After Changes</h3>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">Before → After</h3>
               {detailDiff.length === 0 ? (
                 <div className="rounded-xl p-4 bg-[var(--surface-alt)] text-xs text-[var(--muted)] text-center">
-                  No field-level snapshot recorded for this legacy entry. New actions capture full before/after diffs automatically.
+                  No field changes recorded.
                 </div>
               ) : (
                 <div className="rounded-xl border border-[var(--line)] overflow-hidden">
@@ -569,7 +599,7 @@ export function AuditLogsPage() {
                 }}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white accent-gradient hover:brightness-110 transition"
               >
-                Go to Edited Section <ArrowRight className="w-3.5 h-3.5" />
+                Open Edited Section <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

@@ -430,7 +430,7 @@ export function DashboardLayout() {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto min-h-[calc(100vh-4rem)]">
+        <main className="flex-1 py-4 sm:py-5 px-3 sm:px-5 lg:px-6 pb-24 lg:pb-8 w-full min-h-[calc(100vh-4rem)]">
           <div key={location.pathname} className="page-enter">
             <Outlet />
           </div>
