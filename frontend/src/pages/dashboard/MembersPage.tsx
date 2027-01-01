@@ -45,7 +45,14 @@ export function MembersPage() {
       const arr = Array.isArray(cached) ? cached : (cached?.items || []);
       return sortLatest(arr, ['createdAt', 'joinedAt']);
     }
-    return [];
+    const assocs = readCached<Array<{ id: string; name?: string }>>('/public/associations') || [];
+    if (!assocs.length) return [];
+    const combined = assocs.flatMap((a) => {
+      const res = readCached<any>(`/associations/${encodeURIComponent(a.id)}/members`);
+      const rows: MemberItem[] = Array.isArray(res) ? res : (res?.items || []);
+      return rows.map((r) => ({ ...r, associationName: r.associationName || a.name }));
+    });
+    return sortLatest(combined, ['createdAt', 'joinedAt']);
   });
   const [roles, setRoles] = useState<DelegatableRole[]>(() => {
     const cached = readCached<any[]>('/memberships/delegatable-roles');
@@ -55,7 +62,10 @@ export function MembersPage() {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [loading, setLoading] = useState(() => !(associationId !== 'ALL' && readCached(`/associations/${encodeURIComponent(associationId)}/members`)));
+  const [loading, setLoading] = useState(() => {
+    if (associationId !== 'ALL') return !readCached(`/associations/${encodeURIComponent(associationId)}/members`);
+    return !readCached('/public/associations');
+  });
 
   const [roleTarget, setRoleTarget] = useState<MemberItem | null>(null);
   const [selectedRole, setSelectedRole] = useState('');

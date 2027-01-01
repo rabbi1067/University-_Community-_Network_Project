@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { HeartPulse, HelpingHand, Mail, MessageCircle, Phone, Plus, Users } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { BLOOD_GROUPS } from '../../lib/config';
 import { formatDateTime, sortLatest } from '../../lib/media';
 import { EmptyState, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
@@ -36,11 +36,11 @@ export function SupportPage() {
 
   const [tab, setTab] = useState<'blood' | 'help' | 'volunteers'>('blood');
   const [groupFilter, setGroupFilter] = useState('ALL');
-  const [bloodCalls, setBloodCalls] = useState<BloodCallItem[]>([]);
-  const [helpRequests, setHelpRequests] = useState<HelpReq[]>([]);
-  const [communityHelp, setCommunityHelp] = useState<HelpReq[]>([]);
-  const [volunteers, setVolunteers] = useState<VolunteerCall[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [bloodCalls, setBloodCalls] = useState<BloodCallItem[]>(() => sortLatest(readCached<BloodCallItem[]>('/blood-requests/active') || []));
+  const [helpRequests, setHelpRequests] = useState<HelpReq[]>(() => sortLatest(readCached<HelpReq[]>('/me/help-requests') || []));
+  const [communityHelp, setCommunityHelp] = useState<HelpReq[]>(() => sortLatest(readCached<HelpReq[]>('/help-requests/community') || []));
+  const [volunteers, setVolunteers] = useState<VolunteerCall[]>(() => sortLatest(readCached<VolunteerCall[]>('/volunteer-calls') || []));
+  const [loading, setLoading] = useState(() => !readCached('/blood-requests/active'));
 
   const [bloodModal, setBloodModal] = useState(false);
   const [bg, setBg] = useState('O+');
@@ -61,7 +61,6 @@ export function SupportPage() {
   const [volDesc, setVolDesc] = useState('');
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
     const [b, mh, ch, vc] = await Promise.allSettled([
       api.get<BloodCallItem[]>('/blood-requests/active'),
       api.get<HelpReq[]>('/me/help-requests'),

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { formatDateTime, sortLatest } from '../../lib/media';
 import { EmptyState, IconBtn, Modal, SkeletonTable, StatusPill } from '../../components/ui/UiPrimitives';
 
@@ -20,13 +20,16 @@ interface VerificationRow {
 
 export function VerificationsPage() {
   const { showToast } = useToast();
-  const [items, setItems] = useState<VerificationRow[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<VerificationRow[]>(() => {
+    const cached = readCached<VerificationRow[] | { items?: VerificationRow[] }>('/admin/verifications');
+    const arr = Array.isArray(cached) ? cached : (cached?.items || []);
+    return sortLatest(arr);
+  });
+  const [loading, setLoading] = useState(() => !readCached('/admin/verifications'));
   const [rejectTarget, setRejectTarget] = useState<VerificationRow | null>(null);
   const [reason, setReason] = useState('');
 
   const loadData = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await api.get<VerificationRow[]>('/admin/verifications');
       const arr = Array.isArray(res) ? res : ((res as any)?.items || []);

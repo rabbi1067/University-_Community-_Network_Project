@@ -41,8 +41,17 @@ export function AssociationsPage() {
     return cached.find((a) => a.id === me?.primaryAssociationId) || cached[0] || null;
   });
   const [tab, setTab] = useState<TabKey>('overview');
-  const [committee, setCommittee] = useState<CommitteeRow[]>([]);
-  const [groups, setGroups] = useState<GroupLinkRow[]>([]);
+  const [committee, setCommittee] = useState<CommitteeRow[]>(() => {
+    const cached = sortAssociations(readCached<Association[]>('/public/associations') || []);
+    const sel = cached.find((a) => a.id === me?.primaryAssociationId) || cached[0];
+    return sel ? (readCached<CommitteeRow[]>(`/associations/${sel.id}/committee/members`) || []) : [];
+  });
+  const [groups, setGroups] = useState<GroupLinkRow[]>(() => {
+    const cached = sortAssociations(readCached<Association[]>('/public/associations') || []);
+    const sel = cached.find((a) => a.id === me?.primaryAssociationId) || cached[0];
+    const all = readCached<GroupLinkRow[]>('/group-links') || [];
+    return sel ? all.filter((g) => !g.associationId || g.associationId === sel.id) : all;
+  });
   const [loading, setLoading] = useState(() => !readCached('/public/associations'));
   const [uploadingCover, setUploadingCover] = useState(false);
 

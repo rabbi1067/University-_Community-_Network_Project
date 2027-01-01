@@ -8,7 +8,14 @@ const API_GET_CACHE = new Map<string, { ts: number; data: unknown }>();
 const API_GET_CACHE_TTL_MS = 120_000;
 
 export function readCached<T = any>(path: string): T | null {
-  if (isDemoActive()) return null;
+  if (isDemoActive()) {
+    try {
+      const data = handleDemoRequest('GET', path);
+      return (data ?? null) as T;
+    } catch {
+      return null;
+    }
+  }
   const hit = API_GET_CACHE.get(path);
   if (!hit || Date.now() - hit.ts > API_GET_CACHE_TTL_MS) return null;
   return hit.data as T;

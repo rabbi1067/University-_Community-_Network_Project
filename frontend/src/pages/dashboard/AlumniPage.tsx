@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Award, Check, Search, Trash2, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { initials } from '../../lib/media';
 import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 
@@ -24,10 +24,10 @@ export function AlumniPage() {
   const { showToast } = useToast();
   const isAdmin = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasPermission('VERIFICATION_DECIDE');
 
-  const [alumni, setAlumni] = useState<AlumniRow[]>([]);
-  const [pending, setPending] = useState<AlumniRow[]>([]);
+  const [alumni, setAlumni] = useState<AlumniRow[]>(() => readCached<AlumniRow[]>('/public/alumni') || []);
+  const [pending, setPending] = useState<AlumniRow[]>(() => (isAdmin ? (readCached<AlumniRow[]>('/admin/alumni/pending') || []) : []));
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !readCached('/public/alumni'));
   const [profileOpen, setProfileOpen] = useState(false);
   const [company, setCompany] = useState('');
   const [roleTitle, setRoleTitle] = useState('');
@@ -36,7 +36,6 @@ export function AlumniPage() {
   const [deleteTarget, setDeleteTarget] = useState<AlumniRow | null>(null);
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
     const [a, p] = await Promise.allSettled([
       api.get<AlumniRow[]>('/public/alumni'),
       isAdmin ? api.get<AlumniRow[]>('/admin/alumni/pending') : Promise.resolve([]),

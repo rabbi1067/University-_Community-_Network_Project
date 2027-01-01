@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Flag, Heart, MessageSquare, Plus } from 'lucide-react';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { formatDateTime, initials, sortLatest } from '../../lib/media';
 import { EmptyState, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 
@@ -19,8 +19,8 @@ interface FeedPost {
 
 export function CommunityPage() {
   const { showToast } = useToast();
-  const [posts, setPosts] = useState<FeedPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [posts, setPosts] = useState<FeedPost[]>(() => sortLatest(readCached<FeedPost[]>('/posts') || []));
+  const [loading, setLoading] = useState(() => !readCached('/posts'));
   const [newOpen, setNewOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -33,7 +33,6 @@ export function CommunityPage() {
   const [commentText, setCommentText] = useState('');
 
   const loadFeed = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await api.get<FeedPost[]>('/posts');
       setPosts(sortLatest(Array.isArray(res) ? res : []));

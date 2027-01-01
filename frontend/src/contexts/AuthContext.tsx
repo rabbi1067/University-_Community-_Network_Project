@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { api } from '../lib/api';
+import { api, readCached } from '../lib/api';
 import { isDemoActive, setDemoRoleKey } from '../lib/demo-data.js';
 import type { MeResponse } from '../lib/types';
 
@@ -16,25 +16,35 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function resolveInitialScope(data: MeResponse | null): string {
+  if (!data) return 'ALL';
+  const isGlobal =
+    data?.roles?.includes('SUPER_ADMIN') || data?.roles?.includes('CENTRAL_ADMIN');
+  if (!isGlobal && data?.scopedAssociations?.length) return data.scopedAssociations[0].id;
+  if (!isGlobal && data?.primaryAssociationId) return data.primaryAssociationId;
+  return 'ALL';
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [me, setMe] = useState<MeResponse | null>(null);
+  const [me, setMe] = useState<MeResponse | null>(() => (isDemoActive() ? readCached<MeResponse>('/me') : null));
   const [loading, setLoading] = useState(false);
-  const [associationId, setAssociationId] = useState<string>('ALL');
+  const [associationId, setAssociationId] = useState<string>(() =>
+    resolveInitialScope(isDemoActive() ? readCached<MeResponse>('/me') : null)
+  );
 
   const refreshMe = useCallback(async () => {
+    if (isDemoActive()) {
+      const data = readCached<MeResponse>('/me');
+      setMe(data);
+      setAssociationId(resolveInitialScope(data));
+      setLoading(false);
+      return data;
+    }
     setLoading(true);
     try {
       const data = await api.get<MeResponse>('/me');
       setMe(data);
-      const isGlobal =
-        data?.roles?.includes('SUPER_ADMIN') || data?.roles?.includes('CENTRAL_ADMIN');
-      if (!isGlobal && data?.scopedAssociations?.length) {
-        setAssociationId(data.scopedAssociations[0].id);
-      } else if (!isGlobal && data?.primaryAssociationId) {
-        setAssociationId(data.primaryAssociationId);
-      } else {
-        setAssociationId('ALL');
-      }
+      setAssociationId(resolveInitialScope(data));
       return data;
     } catch {
       setMe(null);

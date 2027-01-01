@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Bell, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { formatDateTime, sortLatest } from '../../lib/media';
 import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 import type { NoticeItem } from '../../lib/types';
@@ -13,9 +13,10 @@ export function NoticesPage() {
   const canManage = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN') || hasRole('ASSOCIATION_ADMIN') || hasPermission('NOTICE_MANAGE');
 
   const [tab, setTab] = useState<'scoped' | 'public'>('scoped');
-  const [scopedNotices, setScopedNotices] = useState<NoticeItem[]>([]);
-  const [publicNotices, setPublicNotices] = useState<NoticeItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const scope = associationId && associationId !== 'ALL' ? `?associationId=${encodeURIComponent(associationId)}` : '';
+  const [scopedNotices, setScopedNotices] = useState<NoticeItem[]>(() => sortLatest(readCached<NoticeItem[]>(`/notices${scope}`) || []));
+  const [publicNotices, setPublicNotices] = useState<NoticeItem[]>(() => sortLatest(readCached<NoticeItem[]>('/public/notices') || []));
+  const [loading, setLoading] = useState(() => !readCached(`/notices${scope}`));
 
   const [modal, setModal] = useState(false);
   const [title, setTitle] = useState('');
@@ -25,8 +26,6 @@ export function NoticesPage() {
   const [deleteTarget, setDeleteTarget] = useState<NoticeItem | null>(null);
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
-    const scope = associationId && associationId !== 'ALL' ? `?associationId=${encodeURIComponent(associationId)}` : '';
     const [sn, pn] = await Promise.allSettled([
       api.get<NoticeItem[]>(`/notices${scope}`),
       api.get<NoticeItem[]>('/public/notices'),
@@ -34,7 +33,7 @@ export function NoticesPage() {
     if (sn.status === 'fulfilled') setScopedNotices(sortLatest(Array.isArray(sn.value) ? sn.value : []));
     if (pn.status === 'fulfilled') setPublicNotices(sortLatest(Array.isArray(pn.value) ? pn.value : []));
     setLoading(false);
-  }, [associationId]);
+  }, [scope]);
 
   useEffect(() => { loadAll(); }, [loadAll]);
 

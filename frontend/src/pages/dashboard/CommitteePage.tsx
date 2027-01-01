@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Edit3, Mail, Phone, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { initials } from '../../lib/media';
 import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 import type { Association } from '../../lib/types';
@@ -36,10 +36,18 @@ export function CommitteePage() {
   const { showToast } = useToast();
   const isGlobal = hasRole('SUPER_ADMIN') || hasRole('CENTRAL_ADMIN');
 
-  const [associations, setAssociations] = useState<Association[]>([]);
-  const [activeAssocId, setActiveAssocId] = useState<string>('');
-  const [members, setMembers] = useState<CommitteeMember[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialAssocs = readCached<Association[]>('/public/associations') || [];
+  const initialAssocId =
+    (associationId && associationId !== 'ALL' ? associationId : '') ||
+    me?.primaryAssociationId ||
+    initialAssocs[0]?.id ||
+    '';
+  const [associations, setAssociations] = useState<Association[]>(initialAssocs);
+  const [activeAssocId, setActiveAssocId] = useState<string>(initialAssocId);
+  const [members, setMembers] = useState<CommitteeMember[]>(() =>
+    initialAssocId ? (readCached<CommitteeMember[]>(`/associations/${initialAssocId}/committee/members`) || []) : []
+  );
+  const [loading, setLoading] = useState(() => !(initialAssocId && readCached(`/associations/${initialAssocId}/committee/members`)));
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CommitteeMember | null>(null);
@@ -67,7 +75,6 @@ export function CommitteePage() {
 
   const loadCommittee = useCallback(async () => {
     if (!activeAssocId) { setLoading(false); return; }
-    setLoading(true);
     try {
       const res = await api.get<CommitteeMember[]>(`/associations/${activeAssocId}/committee/members`);
       setMembers(Array.isArray(res) ? res : []);

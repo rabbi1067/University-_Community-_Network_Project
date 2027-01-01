@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Briefcase, Compass, Home, Plus, Search, Trash2, Users } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { api } from '../../lib/api';
+import { api, readCached } from '../../lib/api';
 import { sortLatest } from '../../lib/media';
 import { ConfirmDeleteModal, EmptyState, IconBtn, Modal, SkeletonCards, StatusPill } from '../../components/ui/UiPrimitives';
 
@@ -15,10 +15,14 @@ export function ServicesPage() {
 
   const [tab, setTab] = useState<Tab>('career');
   const [query, setQuery] = useState('');
-  const [items, setItems] = useState<Record<Tab, any[]>>({
-    career: [], mentors: [], research: [], lost: [], housing: [],
-  });
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<Record<Tab, any[]>>(() => ({
+    career: sortLatest(readCached('/public/careers') || []),
+    mentors: readCached('/mentors') || [],
+    research: sortLatest(readCached('/public/research') || []),
+    lost: sortLatest(readCached('/public/lost-found') || []),
+    housing: sortLatest(readCached('/public/housing') || []),
+  }));
+  const [loading, setLoading] = useState(() => !readCached('/public/careers'));
   const [createOpen, setCreateOpen] = useState(false);
   const [f1, setF1] = useState('');
   const [f2, setF2] = useState('');
@@ -26,7 +30,6 @@ export function ServicesPage() {
   const [delTarget, setDelTarget] = useState<{ endpoint: string; title: string } | null>(null);
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
     const [c, m, r, l, h] = await Promise.allSettled([
       api.get('/public/careers'),
       api.get('/mentors'),
