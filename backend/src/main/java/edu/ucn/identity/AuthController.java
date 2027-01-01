@@ -112,10 +112,10 @@ public class AuthController {
             throw ApiException.conflict("PHONE_EXISTS", "An account with this phone number already exists.");
         }
 
-        User user = userRepository.save(new User(normalizedEmail, passwordEncoder.encode(req.password())));
+        User user = userRepository.saveAndFlush(new User(normalizedEmail, passwordEncoder.encode(req.password())));
 
         // Starts as UNDER_REVIEW — admin must approve before member access is granted
-        profileRepository.save(StudentProfile.createWithPhone(user.getId(), DEFAULT_SEU_ID, normalizedPhone, req.displayName().trim()));
+        profileRepository.saveAndFlush(StudentProfile.createWithPhone(user.getId(), DEFAULT_SEU_ID, normalizedPhone, req.displayName().trim()));
 
         jdbc.sql("""
                 INSERT INTO role_assignments (user_id, role_id, university_id)
@@ -307,7 +307,7 @@ public class AuthController {
             }
         } else {
             // Random unusable local password hash — Google users cannot password-login unless reset
-            user = userRepository.save(new User(verifiedEmail, passwordEncoder.encode(UUID.randomUUID() + "!G")));
+            user = userRepository.saveAndFlush(new User(verifiedEmail, passwordEncoder.encode(UUID.randomUUID() + "!G")));
             String placeholderNum = "G-" + user.getId().toString().substring(0, 8).toUpperCase();
             jdbc.sql("""
                     INSERT INTO student_profiles (user_id, university_id, student_number, display_name, verification_status)

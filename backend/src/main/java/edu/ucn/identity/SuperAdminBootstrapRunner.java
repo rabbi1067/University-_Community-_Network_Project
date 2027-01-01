@@ -80,7 +80,7 @@ public class SuperAdminBootstrapRunner implements ApplicationRunner {
         }
 
         User admin = userRepository.findByNormalizedEmail(bootstrapEmail)
-                .orElseGet(() -> userRepository.save(new User(bootstrapEmail, passwordEncoder.encode(bootstrapPassword))));
+                .orElseGet(() -> userRepository.saveAndFlush(new User(bootstrapEmail, passwordEncoder.encode(bootstrapPassword))));
 
         jdbc.sql("UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()), status = 'ACTIVE', updated_at = now() WHERE id = :id")
                 .param("id", admin.getId())
