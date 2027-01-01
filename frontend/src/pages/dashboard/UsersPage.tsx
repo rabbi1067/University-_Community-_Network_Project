@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Ban,
   CheckCircle2,
+  Droplet,
   Edit3,
+  MapPin,
   PauseCircle,
   PlayCircle,
   RefreshCw,
@@ -18,7 +20,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { api, readCached } from '../../lib/api';
 import { BLOOD_GROUPS } from '../../lib/config';
 import { DIVISION_DISTRICTS } from '../../lib/demo-data.js';
-import { sortLatest } from '../../lib/media';
+import { initials, sortLatest } from '../../lib/media';
 import {
   ConfirmDeleteModal,
   EmptyState,
@@ -43,23 +45,15 @@ const ROLE_OPTIONS = [
 ];
 
 const ROLE_BADGE_STYLES: Record<string, string> = {
-  SUPER_ADMIN: 'bg-purple-600/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
-  CENTRAL_ADMIN: 'bg-indigo-600/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
-  ASSOCIATION_ADMIN: 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
-  TREASURER: 'bg-sky-600/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
-  COMMITTEE_MEMBER: 'bg-teal-600/15 text-teal-700 dark:text-teal-300 border-teal-500/30',
-  ALUMNI: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30',
-  MEMBER: 'bg-cyan-600/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
-  STUDENT: 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/25',
+  SUPER_ADMIN: 'bg-purple-600 text-white dark:bg-purple-500/25 dark:text-purple-200 border-purple-700/20 dark:border-purple-400/35',
+  CENTRAL_ADMIN: 'bg-indigo-600 text-white dark:bg-indigo-500/25 dark:text-indigo-200 border-indigo-700/20 dark:border-indigo-400/35',
+  ASSOCIATION_ADMIN: 'bg-emerald-700 text-white dark:bg-emerald-500/25 dark:text-emerald-200 border-emerald-800/20 dark:border-emerald-400/35',
+  TREASURER: 'bg-sky-600 text-white dark:bg-sky-500/25 dark:text-sky-200 border-sky-700/20 dark:border-sky-400/35',
+  COMMITTEE_MEMBER: 'bg-teal-600 text-white dark:bg-teal-500/25 dark:text-teal-200 border-teal-700/20 dark:border-teal-400/35',
+  ALUMNI: 'bg-amber-500 text-slate-950 dark:bg-amber-500/25 dark:text-amber-200 border-amber-600/20 dark:border-amber-400/35',
+  MEMBER: 'bg-cyan-600 text-white dark:bg-cyan-500/25 dark:text-cyan-200 border-cyan-700/20 dark:border-cyan-400/35',
+  STUDENT: 'bg-slate-200 text-slate-800 dark:bg-slate-700/60 dark:text-slate-200 border-slate-300 dark:border-slate-600',
 };
-
-const STATUS_TAGS = [
-  { value: 'ALL', label: 'Any Status' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'SUSPENDED', label: 'Suspended' },
-  { value: 'BLOCKED', label: 'Blocked' },
-  { value: 'DEACTIVATED', label: 'Deactivated' },
-];
 
 function findDivisionForDistrict(district?: string): string {
   if (!district) return 'dhaka';
@@ -68,6 +62,12 @@ function findDivisionForDistrict(district?: string): string {
     if (list.some((d) => d.toLowerCase() === target)) return div;
   }
   return 'dhaka';
+}
+
+function formatBatch(batch?: string): string | null {
+  if (!batch || !batch.trim()) return null;
+  const clean = batch.trim();
+  return /^batch/i.test(clean) ? clean : `Batch ${clean}`;
 }
 
 export function UsersPage() {
@@ -116,8 +116,8 @@ export function UsersPage() {
       const res = await api.get<{ items?: AdminUserItem[] } | AdminUserItem[]>('/admin/users?page=0&size=100');
       const arr = Array.isArray(res) ? res : (res?.items || []);
       setUsers(sortLatest(arr, ['createdAt']));
-    } catch {
-      if (!silent) showToast('Failed to refresh users.', true);
+    } catch (err: any) {
+      if (!silent) showToast(err?.message || 'Failed to load users.', true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -142,7 +142,7 @@ export function UsersPage() {
       if (roleFilter !== 'ALL' && r !== roleFilter) return false;
       if (statusFilter !== 'ALL' && u.status !== statusFilter) return false;
       if (!q) return true;
-      return `${u.displayName || ''} ${u.email} ${r} ${u.associationName || ''} ${u.phone || ''} ${u.departmentName || ''} ${u.homeDistrict || ''} ${u.homeUpazila || ''} ${u.studentNumber || ''}`
+      return `${u.displayName || ''} ${u.email} ${r} ${u.associationName || ''} ${u.phone || ''} ${u.departmentName || ''} ${u.batchLabel || ''} ${u.homeDistrict || ''} ${u.homeUpazila || ''} ${u.studentNumber || ''} ${u.bloodGroup || ''}`
         .toLowerCase()
         .includes(q);
     });
@@ -228,13 +228,13 @@ export function UsersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink)]">User Management</h1>
-          <p className="text-xs sm:text-sm text-[var(--muted)]">Manage roles, emails, phone numbers, home divisions, districts & account access.</p>
+          <p className="text-xs sm:text-sm text-[var(--muted)]">Roles, verified contact info, home division & account access.</p>
         </div>
         <button
           type="button"
           onClick={() => loadUsers(false)}
           disabled={refreshing}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
         </button>
@@ -247,30 +247,41 @@ export function UsersPage() {
         <KpiCard value={users.filter((u) => ['SUSPENDED', 'BLOCKED', 'DEACTIVATED'].includes(u.status)).length} label="Restricted" sub="suspended or blocked" icon={<ShieldAlert className="w-5 h-5" />} tone="rose" />
       </section>
 
-      {/* Full-width Search + Role & Status Tags */}
-      <div className="glass-card rounded-2xl p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[240px]">
+      {/* Clean single-row Search + Status Select, then Role Chips */}
+      <div className="glass-card rounded-2xl p-3.5 space-y-2.5">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search name, email, phone, student ID, department, district, upazila, role..."
+              placeholder="Search name, email, phone, student ID, dept, district, role..."
               className="w-full rounded-xl pl-9 pr-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by status"
+            className="rounded-xl px-3 py-2 text-xs font-extrabold bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] shrink-0"
+          >
+            <option value="ALL">All Status</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="BLOCKED">Blocked</option>
+            <option value="DEACTIVATED">Deactivated</option>
+          </select>
           {hasFilters && (
             <button
               type="button"
               onClick={() => { setQuery(''); setRoleFilter('ALL'); setStatusFilter('ALL'); }}
-              className="px-3 py-2 rounded-xl text-xs font-extrabold border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
+              className="px-3 py-2 rounded-xl text-xs font-extrabold border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-alt)] transition shrink-0"
             >
               Clear
             </button>
           )}
         </div>
 
-        {/* Role Tags */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -281,7 +292,7 @@ export function UsersPage() {
                 : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]'
             }`}
           >
-            All Roles ({users.length})
+            All ({users.length})
           </button>
           {ROLE_OPTIONS.slice().reverse().map((r) => {
             const count = roleCounts.get(r) || 0;
@@ -296,31 +307,10 @@ export function UsersPage() {
                     ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                     : count > 0
                     ? 'bg-[var(--surface)] text-[var(--ink)] border-[var(--line)] hover:border-emerald-500/40'
-                    : 'bg-[var(--surface)] text-[var(--muted)]/75 border-[var(--line)]/70 hover:text-[var(--ink)]'
+                    : 'bg-transparent text-[var(--muted)]/80 border-[var(--line)]/70 hover:text-[var(--ink)] hover:bg-[var(--surface-alt)]'
                 }`}
               >
-                {r.replaceAll('_', ' ')} {count > 0 ? `(${count})` : ''}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Status Tags */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line)]/70">
-          {STATUS_TAGS.map((t) => {
-            const active = statusFilter === t.value;
-            return (
-              <button
-                key={t.value}
-                type="button"
-                onClick={() => setStatusFilter(t.value)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition border ${
-                  active
-                    ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-950 dark:border-slate-200'
-                    : 'bg-transparent text-[var(--muted)] border-transparent hover:bg-[var(--surface-alt)] hover:text-[var(--ink)]'
-                }`}
-              >
-                {t.label}
+                {r.replaceAll('_', ' ')}{count > 0 ? ` (${count})` : ''}
               </button>
             );
           })}
@@ -333,18 +323,18 @@ export function UsersPage() {
         <EmptyState title="No users found" subtitle="Try clearing your search or role/status filters." />
       ) : (
         <div className="space-y-3">
-          {/* Desktop Table */}
+          {/* Balanced Desktop Table — NO dead empty gap */}
           <div className="hidden md:block glass-card rounded-2xl overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
+              <table className="w-full table-fixed text-left border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] bg-[var(--surface-alt)]/60">
-                    <th className="py-3 px-4">User & Contact</th>
-                    <th className="py-3 px-3">Role & Division</th>
-                    <th className="py-3 px-3">Home Location</th>
-                    <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-3">Verification</th>
-                    <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
+                    <th className="py-3 px-4 w-[28%]">User</th>
+                    <th className="py-3 px-3 w-[16%]">Academic</th>
+                    <th className="py-3 px-3 w-[17%]">Role & Scope</th>
+                    <th className="py-3 px-3 w-[15%]">Location</th>
+                    <th className="py-3 px-3 w-[13%]">Status</th>
+                    <th className="py-3 px-4 w-[11%] text-right whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
@@ -352,31 +342,74 @@ export function UsersPage() {
                     const locked = isProtected(u);
                     const role = u.roleCode || 'STUDENT';
                     const roleStyle = ROLE_BADGE_STYLES[role] || ROLE_BADGE_STYLES.STUDENT;
-                    const locationText = [u.homeDistrict, u.homeUpazila].filter(Boolean).join(', ');
+                    const divName = u.homeDistrict
+                      ? findDivisionForDistrict(u.homeDistrict)
+                      : null;
+                    const batchLabel = formatBatch(u.batchLabel);
                     return (
                       <tr key={u.userId} className="hover:bg-[var(--surface-alt)]/40 transition-colors">
                         <td className="py-3 px-4">
-                          <p className="font-extrabold text-[var(--ink)]">{u.displayName || 'Unnamed'}</p>
-                          <p className="text-xs text-[var(--muted)]">{u.email}</p>
-                          {(u.phone || u.departmentName) && (
-                            <p className="text-[11px] text-[var(--muted)]">
-                              {[u.phone, u.departmentName, u.batchLabel].filter(Boolean).join(' · ')}
-                            </p>
-                          )}
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-emerald-600/20 grid place-items-center text-xs font-extrabold shrink-0">
+                              {initials(u.displayName || u.email)}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-extrabold text-[var(--ink)] truncate">{u.displayName || 'Unnamed'}</p>
+                              <p className="text-xs text-[var(--muted)] truncate">{u.email}</p>
+                              <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[var(--muted)]">
+                                {u.phone && <span className="font-mono">{u.phone}</span>}
+                                {u.bloodGroup && (
+                                  <span className="inline-flex items-center gap-0.5 text-rose-600 dark:text-rose-400 font-extrabold">
+                                    <Droplet className="w-2.5 h-2.5" /> {u.bloodGroup}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-3 px-3 text-xs">
-                          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-wide ${roleStyle}`}>
+                          <p className="font-bold text-[var(--ink)] truncate">{u.departmentName || '—'}</p>
+                          <p className="text-[11px] text-[var(--muted)] truncate">
+                            {[batchLabel, u.studentNumber ? `ID: ${u.studentNumber}` : null].filter(Boolean).join(' · ') || 'No batch set'}
+                          </p>
+                        </td>
+                        <td className="py-3 px-3 text-xs">
+                          <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide whitespace-nowrap ${roleStyle}`}>
                             {role.replaceAll('_', ' ')}
                           </span>
-                          <p className="text-[11px] text-[var(--muted)] mt-1">{u.associationName || 'University-wide'}</p>
+                          <p className="text-[11px] text-[var(--muted)] mt-1 truncate">
+                            {u.associationName || 'University-wide'}
+                          </p>
                         </td>
-                        <td className="py-3 px-3 text-xs text-[var(--muted)]">
-                          {locationText || '—'}
+                        <td className="py-3 px-3 text-xs">
+                          {u.homeDistrict ? (
+                            <div className="flex items-start gap-1.5 min-w-0">
+                              <MapPin className="w-3.5 h-3.5 text-[var(--primary)] shrink-0 mt-0.5" />
+                              <div className="min-w-0">
+                                <p className="font-bold text-[var(--ink)] truncate">{u.homeDistrict}</p>
+                                <p className="text-[11px] text-[var(--muted)] truncate">
+                                  {[u.homeUpazila, divName ? `${divName.charAt(0).toUpperCase() + divName.slice(1)} Div.` : null].filter(Boolean).join(', ')}
+                                </p>
+                              </div>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openEdit(u)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-500/12 text-[var(--warn)] border border-amber-500/25 hover:brightness-95 transition"
+                            >
+                              <MapPin className="w-3 h-3" /> Not set
+                            </button>
+                          )}
                         </td>
-                        <td className="py-3 px-3"><StatusPill status={u.status} /></td>
-                        <td className="py-3 px-3"><StatusPill status={u.verificationStatus || 'UNVERIFIED'} /></td>
+                        <td className="py-3 px-3">
+                          <div className="flex flex-col items-start gap-1">
+                            <StatusPill status={u.status} />
+                            <StatusPill status={u.verificationStatus || 'UNVERIFIED'} />
+                          </div>
+                        </td>
                         <td className="py-3 px-4">
-                          <div className="flex items-center justify-end gap-1.5 flex-nowrap">
+                          <div className="flex items-center justify-end gap-1 flex-nowrap">
                             {!locked ? (
                               <>
                                 <IconBtn title="Edit user (email, phone, division, district, upazila)" onClick={() => openEdit(u)}>
@@ -426,31 +459,45 @@ export function UsersPage() {
               const locked = isProtected(u);
               const role = u.roleCode || 'STUDENT';
               const roleStyle = ROLE_BADGE_STYLES[role] || ROLE_BADGE_STYLES.STUDENT;
+              const batchLabel = formatBatch(u.batchLabel);
               return (
-                <div key={u.userId} className="glass-card rounded-2xl p-3.5 space-y-2">
+                <div key={u.userId} className="glass-card rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-extrabold text-sm text-[var(--ink)] truncate">{u.displayName || 'Unnamed'}</p>
-                      <p className="text-[11px] text-[var(--muted)] truncate">{u.email}</p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] grid place-items-center text-xs font-extrabold shrink-0">
+                        {initials(u.displayName || u.email)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-sm text-[var(--ink)] truncate">{u.displayName || 'Unnamed'}</p>
+                        <p className="text-[11px] text-[var(--muted)] truncate">{u.email}</p>
+                      </div>
                     </div>
                     <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase shrink-0 ${roleStyle}`}>
                       {role.replaceAll('_', ' ')}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <StatusPill status={u.status} />
-                    <StatusPill status={u.verificationStatus || 'UNVERIFIED'} />
-                    {u.homeDistrict && (
-                      <span className="text-[11px] text-[var(--muted)]">{u.homeDistrict}{u.homeUpazila ? `, ${u.homeUpazila}` : ''}</span>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--muted)]">
+                    {u.departmentName && <span className="font-bold text-[var(--ink)]">{u.departmentName}{batchLabel ? ` · ${batchLabel}` : ''}</span>}
+                    {u.phone && <span className="font-mono">{u.phone}</span>}
+                    {u.homeDistrict ? (
+                      <span className="inline-flex items-center gap-1"><MapPin className="w-3 h-3 text-[var(--primary)]" /> {u.homeDistrict}{u.homeUpazila ? `, ${u.homeUpazila}` : ''}</span>
+                    ) : (
+                      <span className="text-[var(--warn)] font-bold">Location not set</span>
                     )}
                   </div>
-                  {!locked && (
-                    <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[var(--line)]/60">
-                      <IconBtn title="Edit user" onClick={() => openEdit(u)}><Edit3 className="w-3.5 h-3.5" /></IconBtn>
-                      <IconBtn title="Change role" variant="primary" onClick={() => { setRoleTarget(u); setNextRole(role); }}><ShieldPlus className="w-3.5 h-3.5" /></IconBtn>
-                      <IconBtn title="Delete user" variant="danger" onClick={() => setDeleteTarget(u)}><Trash2 className="w-3.5 h-3.5" /></IconBtn>
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--line)]/60">
+                    <div className="flex items-center gap-1.5">
+                      <StatusPill status={u.status} />
+                      <StatusPill status={u.verificationStatus || 'UNVERIFIED'} />
                     </div>
-                  )}
+                    {!locked && (
+                      <div className="flex items-center gap-1">
+                        <IconBtn title="Edit user" onClick={() => openEdit(u)}><Edit3 className="w-3.5 h-3.5" /></IconBtn>
+                        <IconBtn title="Change role" variant="primary" onClick={() => { setRoleTarget(u); setNextRole(role); }}><ShieldPlus className="w-3.5 h-3.5" /></IconBtn>
+                        <IconBtn title="Delete user" variant="danger" onClick={() => setDeleteTarget(u)}><Trash2 className="w-3.5 h-3.5" /></IconBtn>
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -460,7 +507,7 @@ export function UsersPage() {
         </div>
       )}
 
-      {/* Full Edit User Modal (Name, Email, Phone, Student ID, Dept, Batch, Division, District, Upazila, Blood, Address) */}
+      {/* Full Edit User Modal */}
       <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title="Edit User Account">
         <form onSubmit={submitEdit} className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
