@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Building2,
   Check,
   Clock,
   Copy,
@@ -18,7 +17,8 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api, readCached } from '../../lib/api';
-import { formatDhakaTime12h, sortLatest } from '../../lib/media';
+import { formatDhakaTime12h, sortAssociations, sortLatest } from '../../lib/media';
+import type { Association } from '../../lib/types';
 import {
   EmptyState,
   IconBtn,
@@ -30,14 +30,6 @@ import {
 } from '../../components/ui/UiPrimitives';
 
 const OFFICIAL_PAYMENT_NUMBER = '01779326236';
-
-interface AssociationOption {
-  id: string;
-  name: string;
-  slug?: string;
-  divisionName?: string;
-  status?: string;
-}
 
 interface LedgerEntry {
   id: string;
@@ -64,14 +56,14 @@ interface LedgerEntry {
 }
 
 const KIND_TAGS = [
-  { value: 'ALL', label: 'All Entries' },
+  { value: 'ALL', label: 'All Types' },
   { value: 'DONATION', label: 'Donation' },
   { value: 'SPONSORSHIP', label: 'Sponsorship' },
   { value: 'EXPENSE', label: 'Expense' },
 ];
 
 const STATUS_TAGS = [
-  { value: 'ALL', label: 'Any Status' },
+  { value: 'ALL', label: 'All Status' },
   { value: 'PENDING', label: 'Pending' },
   { value: 'APPROVED', label: 'Approved' },
   { value: 'REJECTED', label: 'Rejected' },
@@ -97,9 +89,16 @@ function labelOf(e: LedgerEntry): string {
   return e.note || e.targetTitle || e.title || e.description || e.donorName || 'Ledger Item';
 }
 
+function shortDivisionName(name: string): string {
+  return name
+    .replace(/\s+Division\s+Association$/i, '')
+    .replace(/\s+Association$/i, '')
+    .replace(/\s+Division$/i, '')
+    .trim();
+}
+
 function csvCell(v: unknown): string {
-  const s = String(v ?? '');
-  return `"${s.replaceAll('"', '""')}"`;
+  return `"${String(v ?? '').replaceAll('"', '""')}"`;
 }
 
 export function FinancePage() {
@@ -119,9 +118,9 @@ export function FinancePage() {
     const cached = readCached<LedgerEntry[]>(path);
     return Array.isArray(cached) ? sortLatest(cached) : [];
   });
-  const [associations, setAssociations] = useState<AssociationOption[]>(() => {
-    const cached = readCached<AssociationOption[]>('/associations');
-    return Array.isArray(cached) ? cached : [];
+  const [associations, setAssociations] = useState<Association[]>(() => {
+    const cached = readCached<Association[]>('/public/associations');
+    return Array.isArray(cached) ? sortAssociations(cached) : [];
   });
   const [loading, setLoading] = useState(entries.length === 0);
   const [refreshing, setRefreshing] = useState(false);
@@ -163,7 +162,6 @@ export function FinancePage() {
         setEntries(sortLatest(Array.isArray(res) ? res : []));
       } catch (err: any) {
         if (!silent) showToast(err?.message || 'Failed to load finance ledger.', true);
-        setEntries((prev) => prev);
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -181,15 +179,15 @@ export function FinancePage() {
     loadLedger(true);
   }, [path, loadLedger]);
 
+  // Correct endpoint used across the entire app: /public/associations
   useEffect(() => {
-    if (!isGlobalAdmin) return;
     api
-      .get<AssociationOption[]>('/associations')
+      .get<Association[]>('/public/associations')
       .then((res) => {
-        if (Array.isArray(res)) setAssociations(res);
+        if (Array.isArray(res)) setAssociations(sortAssociations(res));
       })
       .catch(() => { /* keep cached */ });
-  }, [isGlobalAdmin]);
+  }, []);
 
   useEffect(() => {
     setDivisionFilter(associationId && associationId !== 'ALL' ? associationId : 'ALL');
@@ -259,59 +257,30 @@ export function FinancePage() {
     return { inflow, expense, net: inflow - expense, pending };
   }, [activeDivisionEntries]);
 
-  const divisionSummaries = useMemo(() => {
-    if (!isGlobalAdmin) return [];
-    const byId = new Map<
-      string,
-      { id: string; name: string; inflow: number; expense: number; pending: number; count: number }
-    >();
-
-    byId.set('CENTRAL', {
-      id: 'CENTRAL',
-      name: 'Central Fund',
-      inflow: 0,
-      expense: 0,
-      pending: 0,
-      count: 0,
-    });
-
-    for (const a of associations) {
-      byId.set(a.id, {
-        id: a.id,
-        name: a.divisionName || a.name,
-        inflow: 0,
-        expense: 0,
-        pending: 0,
-        count: 0,
-      });
-    }
-
+  const divisionChipStats = useMemo(() => {
+    const stats = new Map<string, { net: number; pending: number; count: number }>();
     for (const e of entries) {
       const key = e.associationId || 'CENTRAL';
-      if (!byId.has(key)) {
-        byId.set(key, {
-          id: key,
-          name: e.associationName || 'Division',
-          inflow: 0,
-          expense: 0,
-          pending: 0,
-          count: 0,
-        });
-      }
-      const bucket = byId.get(key)!;
-      bucket.count += 1;
+      const cur = stats.get(key) || { net: 0, pending: 0, count: 0 };
+      cur.count += 1;
       const st = String(e.status || '').toUpperCase();
       const amt = Number(e.amount) || 0;
       if (st === 'APPROVED') {
-        if (kindOf(e) === 'EXPENSE') bucket.expense += amt;
-        else bucket.inflow += amt;
+        cur.net += kindOf(e) === 'EXPENSE' ? -amt : amt;
       } else if (isPendingStatus(st)) {
-        bucket.pending += 1;
+        cur.pending += 1;
       }
+      stats.set(key, cur);
     }
+    return stats;
+  }, [entries]);
 
-    return Array.from(byId.values());
-  }, [isGlobalAdmin, associations, entries]);
+  const selectedDivisionLabel = useMemo(() => {
+    if (divisionFilter === 'ALL') return 'All 8 divisions & central fund';
+    if (divisionFilter === 'CENTRAL') return 'Central Fund only';
+    const found = associations.find((a) => a.id === divisionFilter);
+    return found ? found.name : 'Selected Division';
+  }, [divisionFilter, associations]);
 
   const copyOfficialNumber = async () => {
     try {
@@ -357,7 +326,7 @@ export function FinancePage() {
         receiptReference: ref,
         associationId: resolvedAssocId || undefined,
       });
-      showToast('Ledger entry submitted for approval.');
+      showToast('Entry submitted for approval.');
       setModalOpen(false);
       setTitle('');
       setReference('');
@@ -413,7 +382,7 @@ export function FinancePage() {
         amount: amt,
         reason: reverseReason.trim(),
       });
-      showToast('Financial reversal recorded.');
+      showToast('Reversal recorded.');
       setReverseTarget(null);
       setDetailEntry(null);
       setReverseAmount('');
@@ -445,7 +414,7 @@ export function FinancePage() {
     ];
     const rows = filteredEntries.map((e) => [
       formatDhakaTime12h(e.createdAt).full,
-      e.associationName || 'Central (All Divisions)',
+      e.associationName || 'Central Fund',
       kindOf(e),
       e.targetTitle || e.targetType || 'GENERAL',
       labelOf(e),
@@ -486,28 +455,40 @@ export function FinancePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[var(--ink)]">Finance Ledger</h1>
-          <p className="text-xs sm:text-sm text-[var(--muted)]">
-            {isGlobalAdmin
-              ? 'All 8 divisions & central fund · Maker-checker ledger'
-              : 'Maker-checker ledger for donations, sponsorships & expenses'}
-          </p>
+          <p className="text-xs sm:text-sm text-[var(--muted)]">{selectedDivisionLabel}</p>
         </div>
+
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={copyOfficialNumber}
+            title="Copy bKash / Nagad / Rocket number"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border border-emerald-600/25 dark:border-emerald-400/25 bg-[var(--primary-soft)] text-[var(--primary)] hover:brightness-95 transition"
+          >
+            <Phone className="w-3.5 h-3.5" />
+            <span className="font-mono tracking-wide">{OFFICIAL_PAYMENT_NUMBER}</span>
+            <Copy className="w-3 h-3 opacity-80" />
+          </button>
+
           <button
             type="button"
             onClick={() => loadLedger(false)}
             disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
+            title="Refresh"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
+
           <button
             type="button"
             onClick={exportCsv}
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
           >
-            <Download className="w-3.5 h-3.5" /> Export CSV
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Export CSV</span>
           </button>
+
           <button
             type="button"
             onClick={openSubmitModal}
@@ -516,30 +497,6 @@ export function FinancePage() {
             <Plus className="w-4 h-4" /> Submit Entry
           </button>
         </div>
-      </div>
-
-      {/* Official Payment Account Strip */}
-      <div className="glass-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-emerald-600/20 dark:border-emerald-400/20">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] grid place-items-center shrink-0">
-            <Phone className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)]">
-              Official Payment Number · bKash / Nagad / Rocket
-            </p>
-            <p className="font-mono text-base font-extrabold text-[var(--ink)] tracking-wide">
-              {OFFICIAL_PAYMENT_NUMBER}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={copyOfficialNumber}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
-        >
-          <Copy className="w-3.5 h-3.5" /> Copy Number
-        </button>
       </div>
 
       {/* KPIs */}
@@ -568,75 +525,21 @@ export function FinancePage() {
         <KpiCard
           value={kpis.pending}
           label="Pending Review"
-          sub="maker-checker queue"
+          sub="awaiting approval"
           icon={<Clock className="w-5 h-5" />}
           tone="amber"
         />
       </section>
 
-      {/* All-8-Divisions Breakdown (Super/Central Admin) */}
-      {isGlobalAdmin && divisionSummaries.length > 0 && (
-        <section className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--muted)]">
-              <Building2 className="w-3.5 h-3.5" />
-              <span>Division Accounts ({divisionSummaries.length})</span>
-            </div>
-            {divisionFilter !== 'ALL' && (
-              <button
-                type="button"
-                onClick={() => setDivisionFilter('ALL')}
-                className="text-xs font-extrabold text-[var(--primary)] hover:underline"
-              >
-                Show All Divisions
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-            {divisionSummaries.map((d) => {
-              const active = divisionFilter === d.id;
-              const net = d.inflow - d.expense;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => setDivisionFilter(active ? 'ALL' : d.id)}
-                  className={`text-left rounded-xl p-3 border transition ${
-                    active
-                      ? 'bg-[var(--primary-soft)] border-[var(--primary)] shadow-sm'
-                      : 'bg-[var(--surface)] border-[var(--line)] hover:border-emerald-500/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1.5">
-                    <p className="text-xs font-extrabold text-[var(--ink)] truncate">{d.name}</p>
-                    {d.pending > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-[var(--warn)] shrink-0">
-                        {d.pending}
-                      </span>
-                    )}
-                  </div>
-                  <p className={`text-sm font-extrabold mt-1 ${net < 0 ? 'text-[var(--danger)]' : 'text-[var(--primary)]'}`}>
-                    ৳{net.toLocaleString()}
-                  </p>
-                  <p className="text-[10.5px] text-[var(--muted)] mt-0.5">
-                    In ৳{d.inflow.toLocaleString()} · Out ৳{d.expense.toLocaleString()}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Search + Tags */}
+      {/* Search + Division Tabs + Filter Tags */}
       <section className="glass-card rounded-2xl p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search purpose, donor, TrxID, division, method, submitter..."
+              placeholder="Search purpose, donor, TrxID, division, method..."
               className="w-full rounded-xl pl-9 pr-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
@@ -646,12 +549,71 @@ export function FinancePage() {
               onClick={clearFilters}
               className="px-3 py-2 rounded-xl text-xs font-extrabold border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-alt)] transition"
             >
-              Clear Filters
+              Clear
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* All 8 Divisions + Central chips */}
+        {isGlobalAdmin && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setDivisionFilter('ALL')}
+              className={`px-3 py-1 rounded-full text-xs font-extrabold border transition ${
+                divisionFilter === 'ALL'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]'
+              }`}
+            >
+              All ({entries.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setDivisionFilter('CENTRAL')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border transition ${
+                divisionFilter === 'CENTRAL'
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]'
+              }`}
+            >
+              Central
+              {(divisionChipStats.get('CENTRAL')?.pending || 0) > 0 && (
+                <span className="px-1.5 rounded-full text-[10px] bg-amber-400 text-slate-950">
+                  {divisionChipStats.get('CENTRAL')?.pending}
+                </span>
+              )}
+            </button>
+            {associations.map((a) => {
+              const active = divisionFilter === a.id;
+              const stat = divisionChipStats.get(a.id);
+              const netTitle = stat ? `Net: ৳${stat.net.toLocaleString()}` : 'No entries yet';
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  title={`${a.name} · ${netTitle}`}
+                  onClick={() => setDivisionFilter(active ? 'ALL' : a.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border transition ${
+                    active
+                      ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                      : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]'
+                  }`}
+                >
+                  {shortDivisionName(a.name)}
+                  {(stat?.pending || 0) > 0 && (
+                    <span className="px-1.5 rounded-full text-[10px] bg-amber-400 text-slate-950">
+                      {stat?.pending}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Type & Status tags */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line)]/70">
           {KIND_TAGS.map((t) => {
             const active = kindFilter === t.value;
             return (
@@ -659,17 +621,17 @@ export function FinancePage() {
                 key={t.value}
                 type="button"
                 onClick={() => setKindFilter(t.value)}
-                className={`px-3 py-1 rounded-full text-xs font-extrabold transition border ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition border ${
                   active
-                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-                    : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]'
+                    ? 'bg-emerald-600/15 text-[var(--primary)] border-emerald-600/35 dark:bg-emerald-500/20 dark:border-emerald-400/35'
+                    : 'bg-transparent text-[var(--muted)] border-transparent hover:bg-[var(--surface-alt)] hover:text-[var(--ink)]'
                 }`}
               >
                 {t.label}
               </button>
             );
           })}
-          <span className="h-4 w-px bg-[var(--line)] mx-1 hidden sm:inline-block" aria-hidden="true" />
+          <span className="h-3.5 w-px bg-[var(--line)] mx-1 hidden sm:inline-block" aria-hidden="true" />
           {STATUS_TAGS.map((t) => {
             const active = statusFilter === t.value;
             return (
@@ -677,10 +639,10 @@ export function FinancePage() {
                 key={t.value}
                 type="button"
                 onClick={() => setStatusFilter(t.value)}
-                className={`px-3 py-1 rounded-full text-xs font-extrabold transition border ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition border ${
                   active
-                    ? 'bg-slate-800 text-white border-slate-800 dark:bg-emerald-500 dark:text-slate-950 dark:border-emerald-500'
-                    : 'bg-[var(--surface)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]'
+                    ? 'bg-slate-800 text-white border-slate-800 dark:bg-slate-200 dark:text-slate-950 dark:border-slate-200'
+                    : 'bg-transparent text-[var(--muted)] border-transparent hover:bg-[var(--surface-alt)] hover:text-[var(--ink)]'
                 }`}
               >
                 {t.label}
@@ -690,7 +652,7 @@ export function FinancePage() {
         </div>
       </section>
 
-      {/* Ledger History */}
+      {/* History Table */}
       {loading ? (
         <SkeletonTable rows={6} />
       ) : filteredEntries.length === 0 ? (
@@ -699,7 +661,7 @@ export function FinancePage() {
           subtitle={
             entries.length === 0
               ? 'Submitted donations, sponsorships, and expenses will appear here.'
-              : 'Try clearing search or changing the active division/tag filters.'
+              : 'Try clearing search or switching division/status filters.'
           }
           action={
             hasActiveFilter ? (
@@ -710,7 +672,15 @@ export function FinancePage() {
               >
                 Clear Filters
               </button>
-            ) : undefined
+            ) : (
+              <button
+                type="button"
+                onClick={openSubmitModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white accent-gradient"
+              >
+                <Plus className="w-3.5 h-3.5" /> Submit First Entry
+              </button>
+            )
           }
         />
       ) : (
@@ -721,7 +691,7 @@ export function FinancePage() {
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)] bg-[var(--surface-alt)]/60">
-                    <th className="py-3 px-4">Dhaka Time (12h)</th>
+                    <th className="py-3 px-4">Date & Time</th>
                     <th className="py-3 px-3">Entry & Division</th>
                     <th className="py-3 px-3">Type</th>
                     <th className="py-3 px-3">Method / TrxID</th>
@@ -736,22 +706,16 @@ export function FinancePage() {
                     const isExp = kind === 'EXPENSE';
                     const pending = isPendingStatus(e.status);
                     const self = isSelfCreated(e);
+                    const dt = formatDhakaTime12h(e.createdAt);
                     return (
                       <tr
                         key={e.id}
                         onClick={() => setDetailEntry(e)}
                         className="cursor-pointer hover:bg-[var(--surface-alt)]/45 transition-colors"
                       >
-                        <td className="py-3 px-4 text-xs text-[var(--muted)] whitespace-nowrap">
-                          {(() => {
-                            const dt = formatDhakaTime12h(e.createdAt);
-                            return (
-                              <>
-                                <p className="font-bold text-[var(--ink)]">{dt.date}</p>
-                                <p className="text-[11px] text-[var(--muted)]">{dt.time}</p>
-                              </>
-                            );
-                          })()}
+                        <td className="py-3 px-4 text-xs whitespace-nowrap">
+                          <p className="font-bold text-[var(--ink)]">{dt.date}</p>
+                          <p className="text-[11px] text-[var(--muted)]">{dt.time}</p>
                         </td>
                         <td className="py-3 px-3 max-w-[280px]">
                           <p className="font-extrabold text-[var(--ink)] truncate">{labelOf(e)}</p>
@@ -779,7 +743,7 @@ export function FinancePage() {
                             {canApprove && pending ? (
                               self ? (
                                 <span
-                                  title="Maker-checker: creator cannot approve own entry"
+                                  title="Creator cannot approve own entry"
                                   className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--surface-alt)] text-[var(--muted)] whitespace-nowrap"
                                 >
                                   Self-created
@@ -883,7 +847,7 @@ export function FinancePage() {
                 onChange={(e) => setFormAssocId(e.target.value)}
                 className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
               >
-                <option value="">Central (All Divisions)</option>
+                <option value="">Central Fund</option>
                 {associations.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
@@ -922,7 +886,7 @@ export function FinancePage() {
 
           {['bKash', 'Nagad', 'Rocket'].includes(paymentMethod) && (
             <p className="text-[11px] text-[var(--primary)] bg-[var(--primary-soft)] rounded-xl px-3 py-1.5 font-bold">
-              Official {paymentMethod} number: <span className="font-mono">{OFFICIAL_PAYMENT_NUMBER}</span>
+              {paymentMethod} Number: <span className="font-mono">{OFFICIAL_PAYMENT_NUMBER}</span>
             </p>
           )}
 
@@ -945,7 +909,7 @@ export function FinancePage() {
               <input
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
-                placeholder="Optional (auto-generated if blank)"
+                placeholder="Optional"
                 className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
               />
             </div>
@@ -957,7 +921,7 @@ export function FinancePage() {
               <input
                 value={donorName}
                 onChange={(e) => setDonorName(e.target.value)}
-                placeholder="e.g. Md Fazley Rabbi / Tech Sponsor Ltd"
+                placeholder="Name or organization"
                 className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
               />
             </div>
@@ -971,7 +935,7 @@ export function FinancePage() {
               <input
                 value={targetTitle}
                 onChange={(e) => setTargetTitle(e.target.value)}
-                placeholder="Optional linked event or campaign title"
+                placeholder="Optional linked title"
                 className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
               />
             </div>
@@ -983,7 +947,7 @@ export function FinancePage() {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Short description of this entry"
+              placeholder="Short description"
               className="w-full rounded-xl px-3 py-2 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
             />
           </div>
@@ -1007,7 +971,7 @@ export function FinancePage() {
         </form>
       </Modal>
 
-      {/* Entry Detail & History Modal */}
+      {/* Entry Detail Modal */}
       <Modal
         open={Boolean(detailEntry)}
         onClose={() => setDetailEntry(null)}
@@ -1018,7 +982,7 @@ export function FinancePage() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="font-extrabold text-base text-[var(--ink)]">{labelOf(detailEntry)}</p>
-                <p className="text-xs text-[var(--muted)]">{detailEntry.associationName || 'Central (All Divisions)'}</p>
+                <p className="text-xs text-[var(--muted)]">{detailEntry.associationName || 'Central Fund'}</p>
               </div>
               <StatusPill status={detailEntry.status} />
             </div>
@@ -1133,9 +1097,6 @@ export function FinancePage() {
       {/* Reversal Modal */}
       <Modal open={Boolean(reverseTarget)} onClose={() => setReverseTarget(null)} title="Reverse Approved Entry">
         <form onSubmit={submitReversal} className="space-y-3">
-          <p className="text-xs text-[var(--muted)]">
-            Records a formal reversal entry in <code className="font-mono">financial_reversals</code> and writes an audit log.
-          </p>
           <input
             required
             type="number"
@@ -1151,7 +1112,7 @@ export function FinancePage() {
             rows={3}
             value={reverseReason}
             onChange={(e) => setReverseReason(e.target.value)}
-            placeholder="Mandatory reason for reversal..."
+            placeholder="Reason for reversal..."
             className="w-full rounded-xl px-3.5 py-2.5 text-sm bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]"
           />
           <div className="flex justify-end gap-2">
