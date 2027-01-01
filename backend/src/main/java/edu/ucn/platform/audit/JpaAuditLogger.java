@@ -6,11 +6,13 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
+import java.sql.Types;
 import java.util.UUID;
 
 /**
  * Direct-insert PostgreSQL adapter for {@link AuditLogger}.
  * Automatically attaches client IP, User-Agent, primary actor role, and React Router target_route.
+ * Uses explicit SQL types on every nullable parameter so pgjdbc/Supabase poolers never fail on null.
  */
 @Component
 public class JpaAuditLogger implements AuditLogger {
@@ -64,20 +66,20 @@ public class JpaAuditLogger implements AuditLogger {
                     :beforeData, :afterData, now()
                 )
                 """)
-                .param("actorId", actorId)
-                .param("univId", universityId)
-                .param("assocId", associationId)
-                .param("action", truncate(action, 96, "ACTION"))
-                .param("resourceType", truncate(resourceType, 64, "SYSTEM"))
-                .param("resourceId", resourceId)
-                .param("reason", truncate(reason, 500, null))
-                .param("actorRole", truncate(role, 64, null))
-                .param("targetRoute", truncate(route, 80, "/dashboard"))
-                .param("ip", truncate(ip, 64, null))
-                .param("ua", truncate(ua, 255, null))
-                .param("targetLabel", truncate(targetLabel, 200, null))
-                .param("beforeData", truncate(beforeJson, 4000, null))
-                .param("afterData", truncate(afterJson, 4000, null))
+                .param("actorId", actorId, Types.OTHER)
+                .param("univId", universityId, Types.OTHER)
+                .param("assocId", associationId, Types.OTHER)
+                .param("action", truncate(action, 96, "ACTION"), Types.VARCHAR)
+                .param("resourceType", truncate(resourceType, 64, "SYSTEM"), Types.VARCHAR)
+                .param("resourceId", resourceId, Types.OTHER)
+                .param("reason", truncate(reason, 500, null), Types.VARCHAR)
+                .param("actorRole", truncate(role, 64, null), Types.VARCHAR)
+                .param("targetRoute", truncate(route, 80, "/dashboard"), Types.VARCHAR)
+                .param("ip", truncate(ip, 64, null), Types.VARCHAR)
+                .param("ua", truncate(ua, 255, null), Types.VARCHAR)
+                .param("targetLabel", truncate(targetLabel, 200, null), Types.VARCHAR)
+                .param("beforeData", truncate(beforeJson, 4000, null), Types.VARCHAR)
+                .param("afterData", truncate(afterJson, 4000, null), Types.VARCHAR)
                 .update();
     }
 

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
@@ -173,7 +174,7 @@ public class GovernanceController {
             Instant since = days == 1
                     ? LocalDate.now(DHAKA_ZONE).atStartOfDay(DHAKA_ZONE).toInstant()
                     : Instant.now().minusSeconds(days * 86400L);
-            spec = spec.param("since", java.sql.Timestamp.from(since));
+            spec = spec.param("since", PgTime.toUtc(since));
         }
         if (cleanQ != null) spec = spec.param("q", cleanQ);
         return spec.query(this::mapAuditRow).list();
@@ -225,14 +226,14 @@ public class GovernanceController {
     }
 
     private AuditRetentionDto buildRetentionSummary(int days, long purgedNow) {
-        Instant dhakaTodayStart = LocalDate.now(DHAKA_ZONE).atStartOfDay(DHAKA_ZONE).toInstant();
+        OffsetDateTime dhakaTodayStart = PgTime.toUtc(LocalDate.now(DHAKA_ZONE).atStartOfDay(DHAKA_ZONE).toInstant());
         Long total = jdbc.sql("SELECT COUNT(1) FROM audit_logs").query(Long.class).single();
         Long loginsToday = jdbc.sql("""
                 SELECT COUNT(1) FROM audit_logs
                 WHERE occurred_at >= :since
                   AND (upper(resource_type) = 'AUTH' OR upper(action) LIKE '%LOGIN%')
                 """)
-                .param("since", java.sql.Timestamp.from(dhakaTodayStart))
+                .param("since", dhakaTodayStart)
                 .query(Long.class)
                 .single();
         Long changesToday = jdbc.sql("""
@@ -241,13 +242,13 @@ public class GovernanceController {
                   AND upper(resource_type) <> 'AUTH'
                   AND upper(action) NOT LIKE '%LOGIN%'
                 """)
-                .param("since", java.sql.Timestamp.from(dhakaTodayStart))
+                .param("since", dhakaTodayStart)
                 .query(Long.class)
                 .single();
-        Instant oldest = jdbc.sql("SELECT MIN(occurred_at) AS min_at FROM audit_logs")
-                .query((rs, r) -> PgTime.readInstant(rs, "min_at"))
-                .optional()
-                .orElse(null);
+        List<OffsetDateTime> minList = jdbc.sql("SELECT MIN(occurred_at) AS min_at FROM audit_logs")
+                .query((rs, r) -> rs.getObject("min_at", OffsetDateTime.class))
+                .list();
+        Instant oldest = (!minList.isEmpty() && minList.get(0) != null) ? minList.get(0).toInstant() : null;
 
         return new AuditRetentionDto(
                 days,
