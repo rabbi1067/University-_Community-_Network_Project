@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       {children}
       <div
-        className="fixed top-4 right-4 z-[140] flex flex-col gap-2.5 max-w-[min(390px,calc(100vw-2rem))] pointer-events-none"
+        className="fixed top-20 right-4 z-[140] flex flex-col gap-2.5 max-w-[min(390px,calc(100vw-2rem))] pointer-events-none"
         aria-live="polite"
       >
         {toasts.map((t) => (

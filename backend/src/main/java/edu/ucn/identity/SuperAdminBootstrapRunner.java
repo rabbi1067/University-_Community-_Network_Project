@@ -66,6 +66,7 @@ public class SuperAdminBootstrapRunner implements ApplicationRunner {
                 .query(Integer.class)
                 .single();
         if (existingSupers != null && existingSupers > 0) {
+            log.info("Active SUPER_ADMIN already exists ({}); bootstrap skipped.", existingSupers);
             return;
         }
 
