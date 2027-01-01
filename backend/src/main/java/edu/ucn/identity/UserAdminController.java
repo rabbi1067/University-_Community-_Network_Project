@@ -199,7 +199,7 @@ public class UserAdminController {
                         WHEN 'ALUMNI' THEN 6
                         WHEN 'MEMBER' THEN 7
                         ELSE 8
-                    END, ra.granted_at DESC
+                    END, ra.created_at DESC
                     LIMIT 1
                 ) ra_top ON TRUE
                 ORDER BY u.created_at DESC
@@ -312,7 +312,7 @@ public class UserAdminController {
                 SELECT r.code FROM role_assignments ra
                 JOIN roles r ON r.id = ra.role_id
                 WHERE ra.user_id = :u AND ra.revoked_at IS NULL
-                ORDER BY ra.granted_at DESC LIMIT 1
+                ORDER BY ra.created_at DESC LIMIT 1
                 """).param("u", userId).query(String.class).optional().orElse("NONE");
 
         UUID roleId = jdbc.sql("SELECT id FROM roles WHERE code = :c")
